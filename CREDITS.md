@@ -14,3 +14,5 @@ All maps were resized, converted to WebP and adjusted. Venus is a radar map show
 
 `js/stars.js` holds 21,115 stars from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD 3-Clause, see `LICENSES/d3-celestial.txt`.
 Fonts: Marcellus and Figtree, SIL Open Font License, served by Google Fonts.
+
+The `4k/` versions of the planet maps come from the same sources and carry the same licenses. The moons other than Earth’s are painted by the site’s own code from their known looks, so they are illustrations too.

@@ -9,7 +9,7 @@ let W, H, D, S, OX, OY, x0, x1, y0, y1, g = main, x = 0, T = 0;
 const rc = document.createElement('canvas'), rg = rc.getContext('2d');
 const RB = { l: -215, r: 165, t: -262, b: 40 };
 function size() {
-  W = innerWidth; H = innerHeight; D = min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D; glSize();
+  W = innerWidth; H = innerHeight; D = min(devicePixelRatio || 1, 3); cv.width = W * D; cv.height = H * D; glSize();
   const flat = H < 480;
   S = flat ? H * .62 / 232 : W < 761 ? min(W / 300, H * .36 / 232) : min(W / 460, H * .43 / 232); OX = W * (flat ? .74 : W < 761 ? .52 : .69); OY = flat ? H * .86 : W < 761 ? H - 118 : H - max(104, H * .15);
   rc.width = Math.ceil((RB.r - RB.l) * S * D); rc.height = Math.ceil((RB.b - RB.t) * S * D);

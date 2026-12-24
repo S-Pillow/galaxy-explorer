@@ -160,7 +160,7 @@ const PLANETS = [
       ['Only one spacecraft has ever visited. Voyager 2 flew past in 1989 and kept going.']],
     quiz: ['How was Neptune discovered?', ['By math', 'By a crash landing', 'By a sailor'], 0, 'Its gravity was nudging Uranus.'] },
 
-  { id: 'pluto', name: 'Pluto', kind: 'Dwarf planet', go: 'Land on Pluto', secret: 1, au: 39.5, L: 238.92903833, n: 145.20780515, w: 224.06891629, e: .2488273,
+  { id: 'pluto', name: 'Pluto', kind: 'Dwarf planet', go: 'Land on Pluto', dwarf: 1, au: 39.5, L: 238.92903833, n: 145.20780515, w: 224.06891629, e: .2488273,
     R: 452, r: 4.2, g: .06, km: 2376, tilt: .9, col: '#d9b797', wash: '#0d0b1e',
     line: 'The line officially ends at Neptune. The driver kept going.',
     stats: [['Day', '153 hours'], ['Year', '248 Earth years'], ['Temperature', '−387°F average', '−232°C'], ['Moons', '5'], ['Sunlight takes', '5.5 hours'], ['Width', '1,477 miles', '2,377 km']],

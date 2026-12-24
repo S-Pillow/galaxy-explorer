@@ -2,7 +2,17 @@
 const glc = document.getElementById('gl'), gl = glc.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
 const GLOK = !!gl, HDR = GLOK && !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 let GW = 0, GH = 0, quality = 1, scene, chain = [];
-const HEAD = '#version 300 es\nprecision highp float;precision highp sampler2D;\n';
+/* GPUs disagree on pow() of a hair below zero, normalize(0) and backwards smoothstep(): some return NaN, which shows as black holes. These give every card the same answer. */
+const HEAD = `#version 300 es
+precision highp float;precision highp sampler2D;
+float pw(float a,float b){return pow(max(a,1e-9),b);}vec3 pw(vec3 a,vec3 b){return pow(max(a,1e-9),b);}
+vec2 nz(vec2 v){return v*inversesqrt(max(dot(v,v),1e-12));}vec3 nz(vec3 v){return v*inversesqrt(max(dot(v,v),1e-12));}
+float sm(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
+vec3 sane(vec3 c){return c.r>=-1.&&c.r<9e2&&c.g>=-1.&&c.g<9e2&&c.b>=-1.&&c.b<9e2?max(c,0.):vec3(0);}
+#define pow pw
+#define normalize nz
+#define smoothstep sm
+`;
 const NOISE = `
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -30,20 +40,30 @@ const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), quad = () => gl.drawArrays(
 
 /* images: a small blurred stand-in is never needed, each file is under 300 KB; load.n counts what is still coming */
 const IMG = {}, load = { n: 0, of: 0 }, ANI = GLOK && gl.getExtension('EXT_texture_filter_anisotropic');
+function upload(im) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (ANI) gl.texParameterf(gl.TEXTURE_2D, ANI.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t }
 function image(name) {
   const k = IMG[name]; if (k) return k.ok ? k.t : null; const o = IMG[name] = { ok: 0 }, im = new Image; load.n++; load.of++;
-  im.onload = () => { const t = o.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (ANI) gl.texParameterf(gl.TEXTURE_2D, ANI.TEXTURE_MAX_ANISOTROPY_EXT, 8); o.im = im; o.ok = 1; load.n--; o.then?.(im) };
+  im.onload = () => { o.t = upload(im); o.im = im; o.ok = 1; load.n--; o.then?.(im) };
   im.onerror = () => { load.n-- }; im.src = 'img/' + name + (name == 'rings' ? '.png' : '.webp'); return null;
 }
 
+/* the planet being looked at gets a map twice as fine; only the last few are kept, so a phone never holds them all */
+const FINE = new Set(['mercury', 'venus', 'earth', 'earth2', 'mars', 'jupiter']), sharp = [];
+function swap(o, im) { const t = upload(im); gl.deleteTexture(o.t); o.t = t }
+function sharpen(look) {
+  if (GLOK && look) for (const n of [look.map, look.ext]) { if (!FINE.has(n) || sharp.includes(n)) continue; sharp.push(n); const im = new Image; im.src = `img/4k/${n}.webp`;
+    im.decode().then(() => { const o = IMG[n]; if (!sharp.includes(n)) return; if (o?.ok) swap(o, im); else if (o) o.then = () => swap(o, im); else drop(n) }, () => drop(n)); while (sharp.length > 3) { const old = sharp.shift(); if (IMG[old]?.ok) swap(IMG[old], IMG[old].im) } }
+}
+const drop = n => { const i = sharp.indexOf(n); if (i >= 0) sharp.splice(i, 1) };
+
 /* ---------- finish: bloom, tone curve, vignette, grain ---------- */
-const pDown = lazy(FULL, 'in vec2 uv;uniform sampler2D a;uniform vec2 px;uniform float first;out vec4 o;void main(){vec3 c=vec3(0);float w=0.;for(int i=0;i<4;i++){vec2 d=vec2(i%2==0?-1.:1.,i<2?-1.:1.);vec3 s=min(texture(a,uv+d*px).rgb,vec3(24.));float l=max(s.r,max(s.g,s.b));if(first>.5)s*=smoothstep(.55,1.5,l);float k=first>.5?1./(1.+l*.25):1.;c+=s*k;w+=k;}o=vec4(c/w,1);}');
+const pDown = lazy(FULL, 'in vec2 uv;uniform sampler2D a;uniform vec2 px;uniform float first;out vec4 o;void main(){vec3 c=vec3(0);float w=0.;for(int i=0;i<4;i++){vec2 d=vec2(i%2==0?-1.:1.,i<2?-1.:1.);vec3 s=min(sane(texture(a,uv+d*px).rgb),vec3(24.));float l=max(s.r,max(s.g,s.b));if(first>.5)s*=smoothstep(.55,1.5,l);float k=first>.5?1./(1.+l*.25):1.;c+=s*k;w+=k;}o=vec4(c/w,1);}');
 const pUp = lazy(FULL, 'in vec2 uv;uniform sampler2D a;uniform vec2 px;uniform float k;out vec4 o;void main(){vec3 c=texture(a,uv).rgb*4.;for(int i=0;i<4;i++){vec2 d=vec2(i%2==0?-1.:1.,i<2?-1.:1.);c+=texture(a,uv+d*px).rgb+2.*texture(a,uv+(i==0?vec2(px.x,0):i==1?vec2(-px.x,0):i==2?vec2(0,px.y):vec2(0,-px.y))).rgb;}o=vec4(c/16.*k,1);}');
 const pEnd = lazy(FULL, NOISE + `in vec2 uv;uniform sampler2D a,b;uniform float bloom,fade,time,vig;uniform vec3 wash;uniform vec2 res;out vec4 o;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec3 c=texture(a,uv).rgb+texture(b,uv).rgb*bloom;vec2 q=uv-.5;c*=1.-vig*smoothstep(.25,.95,length(q*vec2(1.1,1.)));c=mix(c,wash,fade);c=pow(aces(c*.92),vec3(1./2.2));c+=(h1(gl_FragCoord.xy+fract(time)*61.)-.5)*.018;o=vec4(c,1);}`);
+void main(){vec3 c=sane(texture(a,uv).rgb)+sane(texture(b,uv).rgb)*bloom;vec2 q=uv-.5;c*=1.-vig*smoothstep(.25,.95,length(q*vec2(1.1,1.)));c=mix(c,wash,fade);c=pow(aces(c*.92),vec3(1./2.2));c+=(h1(gl_FragCoord.xy+fract(time)*61.)-.5)*.018;o=vec4(c,1);}`);
 function glSize() {
-  if (!GLOK) return; const d = min(devicePixelRatio || 1, 2); glc.width = W * d; glc.height = H * d; const k = d * quality, cap = sqrt(min(1, 2.6e6 / (W * H * k * k))); GW = max(2, Math.round(W * k * cap)); GH = max(2, Math.round(H * k * cap));
+  if (!GLOK) return; const d = min(devicePixelRatio || 1, 3); glc.width = W * d; glc.height = H * d; const k = d * quality, cap = sqrt(min(1, 4e6 / (W * H * k * k))); GW = max(2, Math.round(W * k * cap)); GH = max(2, Math.round(H * k * cap));
   for (const o of [scene, ...chain]) if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f) } scene = target(GW, GH); chain = []; let w = GW, h2 = GH; for (let i = 0; i < 6 && min(w, h2) > 12; i++) { w = max(2, w >> 1); h2 = max(2, h2 >> 1); chain.push(target(w, h2)) }
 }
 function finish(o = {}) {
@@ -51,6 +71,21 @@ function finish(o = {}) {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); p = pUp(); for (let i = chain.length - 1; i > 0; i--) { into(chain[i - 1], 0); p.n = 0; p.set({ a: chain[i].t, px: [1 / chain[i].w, 1 / chain[i].h], k: .85 }); tri() } gl.disable(gl.BLEND);
   into(null, 0); pEnd().set({ a: scene.t, b: chain[0]?.t, bloom: o.bloom ?? .22, fade: o.fade || 0, wash: o.wash || [0, 0, 0], vig: o.vig ?? .55, time: T, res: [W, H] }); tri();
 }
-/* keep it smooth: drop the internal resolution when frames run long, recover slowly */
-const pace = { t: 0, n: 0, wait: 0 };
-function governor(dt) { if (pace.wait > 0) { pace.wait -= dt; return } pace.t += dt; if (++pace.n < 40) return; const f = pace.t / pace.n; pace.t = pace.n = 0; const q = quality; if (f > .027) quality = max(.4, quality * .82); else if (f < .0175 && quality < 1 && !pace.low) quality = min(1, quality * 1.1); if (q != quality) { if (quality < q) pace.low = 1; glSize(); pace.wait = 1 } }
+/* Detail follows the graphics chip, and aims for 60 frames a second. One level per kind of view: 0 is the floor, 1 is everything.
+   A slow frame rate does not prove a slow chip: iPhones hold pages to 30 in Low Power Mode, and in embedded pages until the first tap.
+   So when frames run long, look at the floor for a moment. If that is no faster, the limit is not the picture, and full detail comes straight back. */
+const TOUCH = matchMedia('(pointer: coarse)').matches, FLOOR = TOUCH ? .7 : .55, FAST = .0195, level = { ride: .6, space: 1 };
+const pace = { a: [], wait: 1.5, view: 'space', ok: FAST, probe: 0, up: -1, hold: 0, back: 15 };
+let groundMax = 14e5;
+function detail() { const l = level[pace.view], q = mix(FLOOR, 1, min(1, l * 2)); groundMax = mix(4.5e5, 28e5, l * l); if (abs(q - quality) > .004) { quality = q; glSize() } }
+function setLevel(l, wait) { level[pace.view] = clamp(l); detail(); pace.a.length = 0; pace.wait = wait }
+function governor(dt) {
+  const v = mode == 'ride' || mode == 'rise' ? 'ride' : 'space', p = pace;
+  if (v != p.view) { if (p.probe) { level[p.view] = p.probe.l; p.probe = 0 } p.view = v; p.up = -1; return setLevel(level[v], .8) }
+  p.hold -= dt; if (dt > .12 || load.n || (p.wait -= dt) > 0) return; p.a.push(dt); if (p.a.length < (p.probe ? 14 : 36)) return;
+  const f = p.a.sort((a, b) => a - b)[p.a.length >> 1], l = level[v]; p.a.length = 0;
+  if (p.probe) { const was = p.probe; p.probe = 0; p.ok = max(FAST, f * 1.12); if (was.f <= p.ok) return setLevel(was.l, .3); p.hold = 0; return }
+  if (f < p.ok * .8) p.ok = max(FAST, f * 1.12);
+  if (f > p.ok) { if (p.up >= 0) { p.hold = p.back; p.back = min(240, p.back * 2); const u = p.up; p.up = -1; return setLevel(u, .4) } if (l > 0) { p.probe = { f, l }; setLevel(0, .12) } return }
+  p.up = -1; if (l < 1 && p.hold <= 0) { p.up = l; setLevel(l + .2, .3) }
+}

@@ -1,11 +1,11 @@
 /* Modes: space (solar system, planet close-up, galaxy) -> dive -> ride -> rise -> space */
 const $ = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion:reduce)');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const KEY = 'space-atlas-1', STATE = { got: {}, stamps: [], lb: 150, unit: 'lb', met: 0, pluto: 0 };
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s == 'object') { for (const p of PLANETS) if (Array.isArray(s.got?.[p.id])) STATE.got[p.id] = s.got[p.id].filter(n => n >= 0 && n < p.facts.length); if (Array.isArray(s.stamps)) STATE.stamps = PLANETS.map(p => p.id).filter(i => s.stamps.includes(i)); if (s.lb > 0) STATE.lb = +s.lb; if (s.unit == 'kg') STATE.unit = 'kg'; STATE.met = s.met ? 1 : 0 } } catch { }
-const eight = () => PLANETS.filter(p => !p.secret && STATE.stamps.includes(p.id)).length;
-const save = () => { STATE.pluto = eight() == 8 ? 1 : 0; try { localStorage.setItem(KEY, JSON.stringify(STATE)) } catch { } $('count').textContent = eight() + '/8' };
-STATE.pluto = eight() == 8 ? 1 : 0;
+const KEY = 'space-atlas-1', STATE = { got: {}, stamps: [], lb: 150, unit: 'lb', met: 0, mute: 0 };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s == 'object') { for (const p of PLANETS) if (Array.isArray(s.got?.[p.id])) STATE.got[p.id] = s.got[p.id].filter(n => n >= 0 && n < p.facts.length); if (Array.isArray(s.stamps)) STATE.stamps = PLANETS.map(p => p.id).filter(i => s.stamps.includes(i)); if (s.lb > 0) STATE.lb = +s.lb; if (s.unit == 'kg') STATE.unit = 'kg'; STATE.met = s.met ? 1 : 0; STATE.mute = s.mute ? 1 : 0 } } catch { }
+const stamped = () => PLANETS.filter(p => !p.dwarf && STATE.stamps.includes(p.id)).length;
+const SECRET = 'Visit all eight planets to unlock a secret.', unlocked = () => stamped() == 8, stops = () => PLANETS.filter(p => !p.dwarf || unlocked());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(STATE)) } catch { } $('count').textContent = stamped() + '/8'; $('secret').textContent = unlocked() ? 'Secret unlocked. Look past Neptune.' : SECRET };
 const P = id => PLANETS.find(p => p.id == id), got = id => STATE.got[id] ||= [];
 $('site').textContent = SITE.name; $('tag').textContent = SITE.tag;
 
@@ -14,7 +14,7 @@ let mode = 'space', focus = null, mark = 'home', paused = false, trueOn = false,
 const portrait = () => W < 761 && H > 480, wrap = a => atan2(sin(a), cos(a));
 function home() { F = min(W, H * 1.5) * (portrait() ? 1.7 : 1); return portrait() ? { dist: 1290, pitch: 1.1 } : { dist: max(760, 990 * F / W), pitch: .47 } }
 function goal() {
-  const b = home(); if (!focus || focus == 'galaxy') return { X: 0, Z: 0, dist: b.dist * zoom, pitch: b.pitch, yaw: null, ox: 0, oy: portrait() ? (focus ? -H * .2 : H * .02) : -H * .015, gz: focus == 'galaxy' ? 1 : 0, ...(focus == 'galaxy' && !portrait() ? { ox: -min(200, W * .15), oy: -10 } : {}) };
+  const b = home(); if (!focus || focus == 'galaxy') return { X: 0, Z: 0, dist: b.dist * zoom, pitch: b.pitch, yaw: null, ox: 0, oy: portrait() ? (focus ? -H * .2 : H * .1) : -H * .015, gz: focus == 'galaxy' ? 1 : 0, ...(focus == 'galaxy' && !portrait() ? { ox: -min(200, W * .15), oy: -10 } : {}) };
   const sunny = focus == 'sun', p = sunny ? { r: 30 } : P(focus), q = sunny ? { X: 0, Z: 0, a: 0 } : place(p), R = (portrait() ? min(W * .33, H * .17) : min((W - 420) * .34, H * .335) * (focus == 'uranus' ? .7 : 1) * (H < 480 ? .84 : 1)) * (focus == 'saturn' ? .61 : sunny ? .62 : 1);
   return { X: q.X, Z: q.Z, dist: p.r * F / max(30, R) * zoom, pitch: focus == 'saturn' ? .42 : .22, yaw: sunny ? null : (focus == 'saturn' ? (portrait() ? 2.0 : 2.45) : .72) - q.a, ox: portrait() ? 0 : -min(215, W * .16), oy: portrait() ? -H * .2 : -24, gz: 0 };
 }
@@ -38,12 +38,13 @@ function drawCard() {
   else { const p = P(focus), n = got(p.id).length, st = STATE.stamps.includes(p.id); c.innerHTML = `${x}<p class="kind">${p.kind}</p><h2>${p.name}</h2><p>${p.line}</p>${stats(p.stats)}<div class="w"><label for="lb">If you weigh</label><input id="lb" type="number" inputmode="decimal" min="1" max="2000" value="${Math.round(STATE.unit == 'lb' ? STATE.lb : STATE.lb / 2.20462)}"><button id="unit" aria-label="Switch between pounds and kilograms">${STATE.unit}</button><span>on Earth, here it’s <b id="wt">${weigh(p)}</b></span></div><button class="go" id="go">${p.go}</button><p class="prog">${st ? 'Stamped. ' : ''}${n} of ${p.facts.length} facts found. ${src('sheet')}</p>` }
 }
 function drawStops() {
-  const all = [{ id: 'sun', name: 'Sun', col: '#ffb23e' }, ...PLANETS.filter(p => !p.secret || STATE.pluto), { id: 'galaxy', name: 'Milky Way', col: '#b48cf0' }]; $('stops').style.setProperty('--n', all.length);
+  const all = [{ id: 'sun', name: 'Sun', col: '#ffb23e' }, ...stops(), { id: 'galaxy', name: 'Milky Way', col: '#b48cf0' }]; $('stops').style.setProperty('--n', all.length);
   $('stops').innerHTML = all.map(p => `<li><button data-stop="${p.id}" class="${STATE.stamps.includes(p.id) ? 'done' : ''}" aria-current="${focus == p.id}" aria-label="${p.name}${STATE.stamps.includes(p.id) ? ', stamped' : ''}" style="--c:${p.col}"><i></i>${p.name}</button></li>`).join('');
 }
 const HASH = ['sun', 'galaxy', ...PLANETS.map(p => p.id)];
 function select(id, fromHash) {
   if (mode != 'space') return; if (trueOn && id) setTrue(false); aim(id); drawCard(); drawStops(); say(''); if (id) for (const m of [LOOK[id]?.map, LOOK[id]?.nor, LOOK[id]?.ext]) if (m && GLOK) image(m);
+  sharpen(LOOK[id]);
   if (!fromHash) try { history.replaceState(null, '', id ? '#' + id : location.pathname + location.search) } catch { }
   $('c').setAttribute('aria-label', id ? (id == 'sun' ? 'The Sun' : id == 'galaxy' ? 'The Milky Way galaxy' : P(id).name) + ', close up' : 'The solar system');
 }
@@ -67,7 +68,7 @@ function stamp(p, on = 1) {
   return `<svg viewBox="0 0 120 120" role="img" aria-label="${p.name} stamp${on ? '' : ', not collected yet'}"><g transform="rotate(${on ? r : 0} 60 60)" fill="none" stroke="${c}" stroke-width="3"><circle cx="60" cy="60" r="55" ${on ? '' : 'stroke-dasharray="6 6"'}/>${on ? `<circle cx="60" cy="60" r="38" stroke-width="2"/><path id="${id}" d="M60 60m-43.5 0a43.5 43.5 0 1 1 87 0a43.5 43.5 0 1 1 -87 0" stroke="none"/><text fill="${c}" stroke="none" font-family="Marcellus,serif" font-size="11.5"><textPath href="#${id}" startOffset="25%" text-anchor="middle">${p.name}</textPath></text><text fill="${c}" stroke="none" font-family="Figtree,sans-serif" font-weight="700" font-size="9"><textPath href="#${id}" startOffset="75%" text-anchor="middle">${p.facts.length} of ${p.facts.length} facts</textPath></text><circle cx="60" cy="60" r="${p.id == 'saturn' ? 14 : 19}" fill="${c}" stroke="none"/><path d="M${p.id == 'saturn' ? '47 57h26M47 64h25' : '43 53h31M42 61h36M45 69h27'}" stroke="#0d1018" stroke-width="2.6"/>${p.id == 'saturn' || p.id == 'uranus' ? `<ellipse cx="60" cy="60" rx="30" ry="8" transform="rotate(${p.id == 'saturn' ? -18 : 80} 60 60)" stroke-width="3.4"/>` : ''}` : `<text x="60" y="66" fill="${c}" stroke="none" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="700" font-size="15">${p.name}</text>`}</g></svg>`;
 }
 $('credb').onclick = () => $('cred').showModal();
-$('passport').onclick = () => { const n = eight(); $('bookp').textContent = n == 8 ? 'All eight planets. The line now runs one stop further than the map says.' : n ? `${n} of 8 planets stamped. Finish the set and see what happens.` : 'Find every fact on a planet, answer one question, and its stamp is yours.'; $('pages').innerHTML = PLANETS.filter(p => !p.secret || STATE.pluto).map(p => { const on = STATE.stamps.includes(p.id); return `<figure class="${on ? '' : 'no'}">${stamp(p, on)}</figure>` }).join(''); $('wipe').textContent = 'Start over'; $('book').showModal() };
+$('passport').onclick = () => { const n = stamped(); $('bookp').textContent = n == 8 ? 'All eight planets, and one dwarf planet with a grudge.' : `Find every fact on a planet, answer one question, and its stamp is yours. ${n ? `${n} of 8 so far.` : ''} Collect all eight to unlock a secret.`; $('pages').innerHTML = stops().map(p => { const on = STATE.stamps.includes(p.id); return `<figure class="${on ? '' : 'no'}">${stamp(p, on)}</figure>` }).join(''); $('wipe').textContent = 'Start over'; $('book').showModal() };
 $('wipe').onclick = () => { if ($('wipe').textContent == 'Start over') { $('wipe').textContent = 'Tap again to erase your stamps'; return } STATE.got = {}; STATE.stamps = []; STATE.met = 0; save(); drawStops(); drawCard(); $('book').close(); if (mode == 'ride') showFact(-1); else if (focus == 'pluto') select(null) };
 
 /* ---------- the ride ---------- */
@@ -93,8 +94,8 @@ function collect(i) { flash.i = i; flash.k = 1; ease = .0; dash = 0; if (!nice(i
 function quiz() { const [q, a] = cur.quiz; $('fact').className = 'on'; $('factbody').innerHTML = `<p class="n">One question</p><h3 class="q">${esc(q)}</h3><div class="opts">${a.map((o, i) => `<button data-ans="${i}">${esc(o)}</button>`).join('')}</div><p id="hint" style="min-height:1.5em"></p>`; $('factbody').querySelector('button').focus({ preventScroll: true }) }
 function answer(i, b) {
   if (i != cur.quiz[2]) { b.classList.add('no'); b.disabled = true; $('hint').textContent = 'Not quite. Have another go.'; jig.v -= 40; return }
-  if (!STATE.stamps.includes(cur.id)) STATE.stamps.push(cur.id); const was = STATE.pluto; save(); const extra = !was && STATE.pluto, open = PLANETS.filter(p => (!p.secret || STATE.pluto) && !STATE.stamps.includes(p.id)), after = open.find(p => PLANETS.indexOf(p) > PLANETS.indexOf(cur)) || open[0];
-  $('factbody').innerHTML = `<div class="won">${stamp(cur)}<div><h3 class="q">${extra ? 'That’s all eight. But the line keeps going…' : 'Stamped.'}</h3><p class="t">${esc(cur.quiz[3])}</p><div class="btns">${after ? `<button class="go" data-next="${after.id}">Next stop: ${after.name}</button>` : '<button class="go" data-next="map">You’ve seen it all. Back to the map</button>'}<button data-stay="1">Stay a while</button></div></div></div>`; $('factbody').querySelector('.go').focus({ preventScroll: true }); for (let j = 0; j < 5; j++)note(523 * [1, 1.25, 1.5, 2, 2.5][j], .14, .7, 'triangle', j * .09)
+  let isNew = 0; if (!STATE.stamps.includes(cur.id)) { STATE.stamps.push(cur.id); isNew = 1 } save(); const extra = isNew && !cur.dwarf && unlocked(), open = stops().filter(p => !STATE.stamps.includes(p.id)), after = open.find(p => PLANETS.indexOf(p) > PLANETS.indexOf(cur)) || open[0];
+  $('factbody').innerHTML = `<div class="won">${stamp(cur)}<div><h3 class="q">${extra ? 'You unlocked the secret. The line keeps going…' : 'Stamped.'}</h3><p class="t">${esc(cur.quiz[3])}${after && !unlocked() ? ` ${8 - stamped()} more to unlock the secret.` : ''}</p><div class="btns">${after ? `<button class="go" data-next="${after.id}">Next stop: ${after.name}</button>` : '<button class="go" data-next="map">You’ve seen it all. Back to the map</button>'}<button data-stay="1">Stay a while</button></div></div></div>`; $('factbody').querySelector('.go').focus({ preventScroll: true }); for (let j = 0; j < 5; j++)note(523 * [1, 1.25, 1.5, 2, 2.5][j], .14, .7, 'triangle', j * .09)
 }
 function jump() {
   if (hop > 0 || mode != 'ride') return; const fly = sc.ride != 'bike', v = 152, gg = fly ? 420 : 981 * cur.g; hv = fly ? 230 : v; hop = .01; ring = 1; bell();
@@ -123,11 +124,17 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key == 'ArrowRight') holdKey = 0 }); addEventListener('blur', () => { holdKey = hold = 0 });
 
 /* ---------- sound: each pedal stroke plucks a note, so his pace sets the tempo ---------- */
-let ac, out, wind, wf, sndOn = false, stepN = 0; const MAJ = [0, 2, 4, 7, 9, 12, 14, 16], PAT = [0, 3, 5, 3, 1, 4, 6, 4, 2, 5, 7, 5, 3, 4, 2, 1];
+let ac, out, wind, wf, sndOn = !STATE.mute, stepN = 0; const MAJ = [0, 2, 4, 7, 9, 12, 14, 16], PAT = [0, 3, 5, 3, 1, 4, 6, 4, 2, 5, 7, 5, 3, 4, 2, 1];
 function audio() { if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++)q[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(); s.buffer = b; s.loop = true; wf = ac.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 200; wind = ac.createGain(); wind.gain.value = 0; s.connect(wf); wf.connect(wind); wind.connect(out); s.start() }
 function note(f, v, d, type = 'sine', at = 0) { if (!sndOn || !ac) return; const o = ac.createOscillator(), q = ac.createGain(), n = ac.currentTime + at; o.type = type; o.frequency.value = f; q.gain.setValueAtTime(0, n); q.gain.linearRampToValueAtTime(v, n + .006); q.gain.exponentialRampToValueAtTime(.0005, n + d); o.connect(q); q.connect(out); o.start(n); o.stop(n + d) }
 const bell = () => { for (const a of [0, .13]) { note(2093, .12, 1, 'sine', a); note(5210, .03, .4, 'sine', a) } }, chime = i => { note(659 * Math.pow(2, MAJ[i % 8] / 12), .16, 1, 'triangle'); note(988 * Math.pow(2, MAJ[i % 8] / 12), .1, 1.2, 'triangle', .09) };
-$('snd').onclick = () => { sndOn = !sndOn; try { audio(); ac.resume(); out.gain.value = sndOn ? .5 : 0 } catch { sndOn = false } $('snd').textContent = sndOn ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', sndOn) };
+/* sound is on unless the visitor has muted it. Browsers hold all sound until the first click or key, so that is when it starts */
+const sndShow = () => { $('snd').textContent = sndOn ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', sndOn) };
+const sndWake = () => { if (!sndOn || document.hidden) return; try { audio(); ac.resume(); out.gain.value = .5 } catch { sndOn = false; sndShow() } };
+$('snd').onclick = () => { sndOn = !sndOn; STATE.mute = sndOn ? 0 : 1; save(); if (sndOn) sndWake(); else if (ac) out.gain.value = 0; sndShow() };
+for (const e of ['pointerup', 'keydown', 'click']) addEventListener(e, v => { if (ac?.state != 'running' && !v.target.closest?.('#snd')) sndWake() }, true);
+document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : sndWake() });
+sndShow();
 function sound() { if (!sndOn || !ac) return; const r = mode == 'ride' && !paused; wind.gain.setTargetAtTime(r ? { mercury: 0, pluto: .02, neptune: .16, uranus: .1, jupiter: .12 }[cur.id] ?? .05 : 0, ac.currentTime, .4); if (r) wf.frequency.setTargetAtTime({ neptune: 700, venus: 160, earth: 900 }[cur.id] || 300, ac.currentTime, .4); const n = mode == 'ride' ? floor(x / (34 * 2.75) / PI * 2) : floor(T * .8); if (n == stepN) return; stepN = n; const p = ((n % 16) + 16) % 16, root = mode == 'ride' ? sc.root : 131; if (mode == 'ride') { note(root * Math.pow(2, MAJ[PAT[p]] / 12) * (root < 150 ? 2 : 1), .11, .9, 'triangle'); if (p % 8 == 0) note(root * (root < 150 ? .5 : .25) * (p ? 1.5 : 1) * 1, .18, 1.8) } else if (p % 2 == 0) note(root * Math.pow(2, MAJ[PAT[p]] / 12) * 2, .04, 3) }
 
 /* ---------- the loop ---------- */
@@ -153,10 +160,10 @@ function draw() {
   into(scene); backdrop(); drawSystem(cur.id, 0, 1, 1); finish({ bloom: .2, wash, fade: still.matches ? q : ss(.66, 1, q) });
 }
 let last = 0, dd0 = ''; const fmt = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-function words() { if (mode != 'space') return; const s = fmt.format(new Date(Date.UTC(2000, 0, 1, 12) + days * 864e5)); const w = `Planet positions for ${s}. ${trueOn ? 'Orbits' : 'Not'} to scale.`; if (w != dd0) { dd0 = w; $('date').textContent = w } }
+function words() { if (mode != 'space') return; const s = fmt.format(new Date(Date.UTC(2000, 0, 1, 12) + days * 864e5)); const w = `Planets on ${s}${still.matches || paused || W < 761 || H < 480 ? '' : ', moving two days a second'}. ${trueOn ? 'Orbits' : 'Not'} to scale.`; if (w != dd0) { dd0 = w; $('date').textContent = w } }
 function loop(n) { const raw = (n - last) / 1000 || 0, dt = min(.05, raw); last = n; if (raw < .25 && !document.hidden) governor(raw); tick(dt); draw(); words(); sound(); requestAnimationFrame(loop) }
 size(); { const b = home(); cam.dist = b.dist * (still.matches ? 1 : 1.5); cam.pitch = b.pitch; aim(null) } addEventListener('resize', () => { size(); if (mode == 'space') { from = { ...cam }; k = 1; drawCard() } });
-save(); drawStops(); const byHash = () => { const i = location.hash.slice(1); if (HASH.includes(i) && (i != 'pluto' || STATE.pluto) && i != focus) select(i, 1) }; byHash(); addEventListener('hashchange', byHash);
+save(); drawStops(); const byHash = () => { const i = location.hash.slice(1); if (HASH.includes(i) && (i != 'pluto' || unlocked()) && i != focus) select(i, 1) }; byHash(); addEventListener('hashchange', byHash);
 window.__atlas = { tick, draw: () => { draw(); words() }, dive: id => { select(id); k = 1; moveCam(0); dive(id) }, info: () => ({ mode, focus, xx, gz: cam.gz, dist: cam.dist, shown }), setT: v => { t0 = v }, jumpTo: v => { xx = v } };
-if (GLOK) requestAnimationFrame(loop); else { document.body.classList.add('flat'); $('flat').innerHTML = '<p>Your browser can’t draw the 3D view, so here are the facts on their own.</p>' + PLANETS.filter(p => !p.secret).map(p => `<h2>${p.name}</h2><p>${p.line}</p><ul>${p.facts.map(f => `<li>${esc(f[0])}</li>`).join('')}</ul>${src(p.id)}`).join('') }
+if (GLOK) requestAnimationFrame(loop); else { document.body.classList.add('flat'); $('flat').innerHTML = '<p>Your browser can’t draw the 3D view, so here are the facts on their own.</p>' + PLANETS.filter(p => !p.dwarf).map(p => `<h2>${p.name}</h2><p>${p.line}</p><ul>${p.facts.map(f => `<li>${esc(f[0])}</li>`).join('')}</ul>${src(p.id)}`).join('') }
 if (GLOK) for (const n of ['sky', 'mercury', 'venus', 'earth', 'earth2', 'mars', 'jupiter', 'saturn', 'rings', 'neptune']) image(n);

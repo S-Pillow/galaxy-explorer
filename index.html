@@ -21,12 +21,12 @@
 <body data-mode="space">
 <canvas id="gl" aria-hidden="true"></canvas>
 <canvas id="c" role="img" aria-label="The solar system"></canvas>
-<header id="intro"><h1 id="site">Wandering Atlas</h1><p id="tag">Don’t just learn about the universe. Explore it.</p><p id="origin">“Planet” comes from the Greek for “wanderer.” <a href="https://science.nasa.gov/solar-system/planets/what-is-a-planet/" target="_blank" rel="noopener">Source: NASA</a></p><p id="date"></p><button id="credb">Credits</button></header>
+<header id="intro"><h1 id="site">Wandering Atlas</h1><p id="tag">Don’t just learn about the universe. Explore it.</p><p id="origin">“Planet” comes from the Greek for “wanderer.” <a href="https://science.nasa.gov/solar-system/planets/what-is-a-planet/" target="_blank" rel="noopener">Source: NASA</a></p><p id="secret"></p><p id="date"></p><button id="credb">Credits</button></header>
 <nav id="tools" aria-label="Tools">
   <button id="passport">Passport <b id="count">0/8</b></button>
   <button id="scale" aria-pressed="false">Real distances</button>
   <button id="pause" aria-pressed="false">Pause</button>
-  <button id="snd" aria-pressed="false">Sound off</button>
+  <button id="snd" aria-pressed="true">Sound on</button>
 </nav>
 <section id="card" aria-live="polite" hidden></section>
 <p id="note" role="status" hidden></p>
@@ -41,7 +41,7 @@
 <dialog id="cred" aria-labelledby="credh"><h2 id="credh">Credits</h2>
 <p>Facts come from NASA pages, linked beside each one. Planet positions are worked out from NASA/JPL’s approximate orbits. Sizes and distances are squeezed so you can see everything. “Real distances” shows the true spacing.</p>
 <p><b>Planet maps.</b> Mercury, Venus, Earth, the Moon and Mars, plus Saturn’s rings: Celestia Content Team, from NASA and USGS data (GPL 2.0 or later). Jupiter and Saturn: Askaniy Anpilogov, from NASA/JPL-Caltech, SSI, SwRI, MSSS, ASI, INAF, JIRAM and Björn Jónsson (CC BY 3.0). Neptune: ItzImcool, from NASA/JPL (CC BY 4.0). All were resized and adjusted.</p>
-<p><b>What’s imagined.</b> Venus wears its radar map under thin cloud, because the real clouds hide everything. Uranus, Pluto’s colors, the landscapes, the Milky Way and the landmark pictures are illustrations based on what we know. No one has photographed our galaxy from outside.</p>
+<p><b>What’s imagined.</b> Venus wears its radar map under thin cloud, because the real clouds hide everything. Uranus, the moons other than Earth’s, the landscapes, the Milky Way, the landmark pictures and the secret are illustrations based on what we know. No one has photographed our galaxy from outside.</p>
 <p><b>Stars.</b> 21,115 real ones, placed and colored from d3-celestial by Olaf Frohn (BSD 3-Clause).</p>
 <form method="dialog"><span></span><button>Close</button></form></dialog>
 <noscript><p style="position:fixed;inset:auto 0 50%;text-align:center;color:#fff">This page needs JavaScript to fly.</p></noscript>

@@ -149,7 +149,7 @@ function draw() {
   backdrop(); drawSystem(cur.id, 0, 1, 1); main.globalAlpha = still.matches ? q : ss(.62, 1, q); main.fillStyle = cur.wash; main.fillRect(0, 0, W, H); main.globalAlpha = 1;
 }
 let last = 0, dd0 = ''; const fmt = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-function words() { if (mode != 'space') return; const s = fmt.format(new Date(Date.UTC(2000, 0, 1, 12) + days * 864e5)); if (s != dd0) { dd0 = s; $('date').textContent = `Planet positions for ${s}` } }
+function words() { if (mode != 'space') return; const s = fmt.format(new Date(Date.UTC(2000, 0, 1, 12) + days * 864e5)); const w = `Planet positions for ${s}. ${trueOn ? 'Orbits' : 'Not'} to scale.`; if (w != dd0) { dd0 = w; $('date').textContent = w } }
 function loop(n) { const dt = min(.04, (n - last) / 1000 || 0); last = n; tick(dt); draw(); words(); sound(); requestAnimationFrame(loop) }
 size(); { const b = home(); cam.dist = b.dist * (still.matches ? 1 : 1.5); cam.pitch = b.pitch; aim(null) } addEventListener('resize', () => { size(); if (mode == 'space') { from = { ...cam }; k = 1; drawCard() } });
 save(); drawStops(); const byHash = () => { const i = location.hash.slice(1); if (HASH.includes(i) && (i != 'pluto' || STATE.pluto) && i != focus) select(i, 1) }; byHash(); addEventListener('hashchange', byHash);

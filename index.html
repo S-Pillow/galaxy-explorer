@@ -5,22 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- The site's name lives here and in SITE at the top of js/data.js. Change both. -->
 <title>Wandering Atlas</title>
-<meta name="claude:search" content="An illustrated, interactive solar system in a bold travel-poster style. Pick a planet, dive down to it, collect facts checked against NASA as you travel, answer a question and earn a passport stamp. Zoom out to see the Milky Way. An educational space explorer game for curious people of any age.">
+<meta name="claude:search" content="A cinematic, interactive 3D solar system built from spacecraft maps and 21,000 real stars. Pick a planet, dive down to it, collect facts checked against NASA as you travel, answer a question and earn a passport stamp. Zoom out to see the Milky Way. An educational space explorer game for curious people of any age.">
 <meta name="description" content="Don’t just learn about the universe. Explore it. Dive to every planet, collect the facts and fill your passport.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Wandering Atlas">
 <meta property="og:description" content="Don’t just learn about the universe. Explore it.">
-<meta property="og:image" content="https://galaxy-explorer-iota.vercel.app/share.png">
+<meta property="og:image" content="https://galaxy-explorer-iota.vercel.app/share.jpg">
 <meta property="og:url" content="https://galaxy-explorer-iota.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#1b1140">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffc65a'/%3E%3Cellipse cx='16' cy='16' rx='15' ry='4.5' fill='none' stroke='%23e5352b' stroke-width='3' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700&display=swap">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffc65a'/%3E%3Cellipse cx='16' cy='16' rx='15' ry='4.5' fill='none' stroke='%23f4efe6' stroke-width='3' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-mode="space">
+<canvas id="gl" aria-hidden="true"></canvas>
 <canvas id="c" role="img" aria-label="The solar system"></canvas>
-<header id="intro"><h1 id="site">Wandering Atlas</h1><p id="tag">Don’t just learn about the universe. Explore it.</p><p id="origin">“Planet” comes from the Greek for “wanderer.” <a href="https://science.nasa.gov/solar-system/planets/what-is-a-planet/" target="_blank" rel="noopener">Source: NASA</a></p><p id="date"></p></header>
+<header id="intro"><h1 id="site">Wandering Atlas</h1><p id="tag">Don’t just learn about the universe. Explore it.</p><p id="origin">“Planet” comes from the Greek for “wanderer.” <a href="https://science.nasa.gov/solar-system/planets/what-is-a-planet/" target="_blank" rel="noopener">Source: NASA</a></p><p id="date"></p><button id="credb">Credits</button></header>
 <nav id="tools" aria-label="Tools">
   <button id="passport">Passport <b id="count">0/8</b></button>
   <button id="scale" aria-pressed="false">Real distances</button>
@@ -29,19 +30,27 @@
 </nav>
 <section id="card" aria-live="polite" hidden></section>
 <p id="note" role="status" hidden></p>
+<main id="flat"></main>
 <nav id="lineup" aria-label="Stops"><ol id="stops"></ol></nav>
 <div id="ride" hidden>
-  <header><h2 id="place"></h2><p id="cap"></p></header>
   <p id="toast" role="status"></p>
-  <section id="fact"><div id="factbody" aria-live="polite"></div></section>
+  <section id="fact"><h2 id="place"></h2><div id="factbody" aria-live="polite"></div></section>
   <div id="rb"><button id="leave">Back to orbit</button><button id="hop">Hop</button><button id="run">Hold to sprint</button><button id="rpause" aria-pressed="false">Pause</button></div>
 </div>
 <dialog id="book" aria-labelledby="bookh"><h2 id="bookh">Your passport</h2><p id="bookp"></p><div id="pages"></div><form method="dialog"><button type="button" id="wipe">Start over</button><button>Close</button></form></dialog>
+<dialog id="cred" aria-labelledby="credh"><h2 id="credh">Credits</h2>
+<p>Facts come from NASA pages, linked beside each one. Planet positions are worked out from NASA/JPL’s approximate orbits. Sizes and distances are squeezed so you can see everything. “Real distances” shows the true spacing.</p>
+<p><b>Planet maps.</b> Mercury, Venus, Earth, the Moon and Mars, plus Saturn’s rings: Celestia Content Team, from NASA and USGS data (GPL 2.0 or later). Jupiter and Saturn: Askaniy Anpilogov, from NASA/JPL-Caltech, SSI, SwRI, MSSS, ASI, INAF, JIRAM and Björn Jónsson (CC BY 3.0). Neptune: ItzImcool, from NASA/JPL (CC BY 4.0). All were resized and adjusted.</p>
+<p><b>What’s imagined.</b> Venus wears its radar map under thin cloud, because the real clouds hide everything. Uranus, Pluto’s colors, the landscapes, the Milky Way and the landmark pictures are illustrations based on what we know. No one has photographed our galaxy from outside.</p>
+<p><b>Stars.</b> 21,115 real ones, placed and colored from d3-celestial by Olaf Frohn (BSD 3-Clause).</p>
+<form method="dialog"><span></span><button>Close</button></form></dialog>
 <noscript><p style="position:fixed;inset:auto 0 50%;text-align:center;color:#fff">This page needs JavaScript to fly.</p></noscript>
 <script src="js/data.js"></script>
 <script src="js/draw.js"></script>
-<script src="js/scenes.js"></script>
+<script src="js/stars.js"></script>
+<script src="js/gl.js"></script>
 <script src="js/space.js"></script>
+<script src="js/land.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

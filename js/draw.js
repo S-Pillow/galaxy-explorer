@@ -6,13 +6,13 @@ const n1 = (v, s) => { const i = floor(v), f = v - i; return mix(h(i, s), h(i + 
 
 const cv = document.getElementById('c'), main = cv.getContext('2d');
 let W, H, D, S, OX, OY, x0, x1, y0, y1, g = main, x = 0, T = 0;
-const rc = document.createElement('canvas'), rg = rc.getContext('2d'), rim = document.createElement('canvas'), mg = rim.getContext('2d');
+const rc = document.createElement('canvas'), rg = rc.getContext('2d');
 const RB = { l: -215, r: 165, t: -262, b: 40 };
 function size() {
-  W = innerWidth; H = innerHeight; D = min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D;
+  W = innerWidth; H = innerHeight; D = min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D; glSize();
   const flat = H < 480;
-  S = min(W / 232, H * (flat ? .7 : .54) / 212); OX = W * (flat ? .33 : W > H ? .5 : .46); OY = flat ? H * .82 : max(H * .56, min(H * .74, H - 232));
-  rc.width = rim.width = Math.ceil((RB.r - RB.l) * S * D); rc.height = rim.height = Math.ceil((RB.b - RB.t) * S * D);
+  S = flat ? H * .62 / 232 : W < 761 ? min(W / 300, H * .36 / 232) : min(W / 460, H * .43 / 232); OX = W * (flat ? .74 : W < 761 ? .52 : .69); OY = flat ? H * .86 : W < 761 ? H - 118 : H - max(104, H * .15);
+  rc.width = Math.ceil((RB.r - RB.l) * S * D); rc.height = Math.ceil((RB.b - RB.t) * S * D);
 }
 function bounds(lift) { x0 = -OX / S - 2; x1 = (W - OX) / S + 2; y0 = -OY / S - 2 - lift; y1 = (H - OY) / S + 2 - lift }
 
@@ -22,29 +22,6 @@ const line = (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g
 const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.fill() };
 const grad = (a, b, ...s) => { const q = g.createLinearGradient(0, a, 0, b); s.forEach((c, i) => q.addColorStop(i / (s.length - 1), c)); return q };
 const glow = (a, b, r, c, c2) => { const q = g.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, c); q.addColorStop(1, c2); g.fillStyle = q; g.fillRect(a - r, b - r, 2 * r, 2 * r) };
-const sky = (...s) => rect(grad(y0, 0, ...s), x0, y0, x1 - x0, -y0 + 1);
-const tiles = (par, step, pad, fn) => { const o = x * par; for (let i = floor((o + x0 - pad) / step); i * step - o < x1 + pad; i++)fn(i * step - o, i) };
-function ridge(par, step, base, amp, seed, c, to = 1) {
-  g.fillStyle = c; g.beginPath(); g.moveTo(x0, to); const o = x * par;
-  for (let a = x0; a <= x1 + 3; a += 3) { const v = (a + o) / step; g.lineTo(a, base - amp * (.68 * n1(v, seed) + .24 * n1(v * 2.7, seed + 1) + .08 * n1(v * 7, seed + 2))) }
-  g.lineTo(x1 + 3, to); g.fill();
-}
-function stars(n, seed, par = .004, c = '#fff') {
-  g.fillStyle = c; const w = x1 - x0, q = y1 - y0;
-  for (let i = 0; i < n; i++) {
-    const z = h(i, seed + 2), a = x0 + (((h(i, seed) * w - x * par * (1 + z * 3)) % w) + w) % w, b = y0 + h(i, seed + 1) * q, r = .25 + z * z * z * .95;
-    g.globalAlpha = .35 + .65 * abs(sin(T * (.4 + z) + i)); g.beginPath(); g.arc(a, b, r, 0, TAU); g.fill()
-  }
-  g.globalAlpha = 1;
-}
-const cloud = (a, b, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(a, b, r * 1.7, r * .42, 0, 0, TAU); g.ellipse(a - r * .5, b - r * .28, r * .62, r * .5, 0, 0, TAU); g.ellipse(a + r * .35, b - r * .42, r * .78, r * .68, 0, 0, TAU); g.fill() };
-/* a bank of cloud tops: scalloped edge, flat fill down to the bottom of the screen */
-function bank(par, step, base, r, seed, c, c2) {
-  const lumps = []; step = min(step, r * 1.5); tiles(par, step, r * 2.4, (a, i) => lumps.push([a + (h(i, seed) - .5) * step * .5, base + (h(i, seed + 1) - .5) * r * .7, r * (.65 + .6 * h(i, seed + 2))]));
-  g.fillStyle = c; g.beginPath(); for (const [a, b, q] of lumps) { g.moveTo(a + q * 1.35, b); g.ellipse(a, b, q * 1.35, q * .72, 0, 0, TAU) } g.fill(); g.fillRect(x0, base, x1 - x0, y1 - base + 2);
-  if (c2) { g.fillStyle = c2; g.beginPath(); for (const [a, b, q] of lumps) { g.moveTo(a - q * .2 + q * .7, b - q * .34); g.ellipse(a - q * .2, b - q * .34, q * .7, q * .2, -.08, 0, TAU) } g.fill() }
-}
-
 /* ---------- the rider ---------- */
 const jig = { p: 0, v: 0 }, hd = { p: 0, v: 0 };
 let sprint = 0, hop = 0, hv = 0, ring = 0, blink = 2;
@@ -193,14 +170,3 @@ function sub(o) {
   sh([[-20, -40], [-44, -26, -58, -14, -70, -10], [-50, -6, -18, -12, 10, -32]], '#e0a010'); for (let i = 0; i < 10; i++)ci('#b37a08', -92 + i * 22, -36 + abs(i - 4.5) * -1.6, 1.3);
 }
 const RIDES = { bike: bikeRide, rocket, yacht, ufo, sub };
-function paintRider(sc, off) {
-  const fly = sc.ride != 'bike', th = x / (34 * 2.75), k = S * D, bob = fly ? sin(T * 2.3) * 1.2 : sin(th * 2) * .9;
-  const lift = hop + (fly ? 16 + sin(T * 1.7) * 6 : 0);
-  if (!fly) disc('#0004', off + 2, 2.4, 78 / (1 + hop * .02) + 8, 2.6);
-  const out = g; g = rg; rg.setTransform(1, 0, 0, 1, 0, 0); rg.clearRect(0, 0, rc.width, rc.height); rg.setTransform(k, 0, 0, k, -RB.l * k, -RB.t * k);
-  RIDES[sc.ride]({ th, bob, roll: fly ? 0 : sin(th) * .012, gear: sc.gear, coat: COATS[sc.id], scarf: sc.scarf, fat: sc.fat, sign: sc.sign });
-  const l = sc.li; rg.globalCompositeOperation = 'source-atop'; const q = rg.createLinearGradient(-l.dx * 18, -200, l.dx * 22, 6); q.addColorStop(0, l.sh + '00'); q.addColorStop(.35, l.sh + Math.round(l.a * 110).toString(16).padStart(2, 0)); q.addColorStop(1, l.sh + Math.round(l.a * 255).toString(16).padStart(2, 0)); rg.fillStyle = q; rg.fillRect(RB.l, RB.t, RB.r - RB.l, RB.b - RB.t); rg.globalCompositeOperation = 'source-over';
-  mg.globalCompositeOperation = 'copy'; mg.drawImage(rc, 0, 0); mg.globalCompositeOperation = 'destination-out'; mg.drawImage(rc, -l.dx * k * .8, -l.dy * k * .8); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = l.rim; mg.fillRect(0, 0, rim.width, rim.height);
-  g = out; const tilt = clamp(-hv * .0005, -.12, .12) + (sc.id == 'uranus' ? -.16 + sin(T * .9) * .07 - clamp(hop / 90) * .5 : fly ? sin(T * 1.1) * .03 : 0);
-  const z = fly && W < 600 ? .78 : 1; g.save(); g.translate(off, -lift); g.translate(2, -60 / z); g.rotate(tilt); g.scale(z, z); g.translate(-2, 60); g.drawImage(rc, RB.l, RB.t, RB.r - RB.l, RB.b - RB.t); g.globalAlpha = l.ra * .8; g.drawImage(rim, RB.l, RB.t, RB.r - RB.l, RB.b - RB.t); g.restore(); g.globalAlpha = 1;
-}

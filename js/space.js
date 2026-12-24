@@ -1,123 +1,154 @@
-/* The solar system and the galaxy. The camera is really 3D; everything it sees is drawn as flat poster shapes. */
-const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-/* wrapping value noise on a lattice, quick enough to paint planets at load */
-const LAT = Float32Array.from({ length: 65536 }, (_, i) => h(i % 7919, floor(i / 7919) + 3));
-const noise = (u, v, per, s) => { const i = floor(u), j = floor(v), f = u - i, q = v - j, a = f * f * (3 - 2 * f), b = q * q * (3 - 2 * q), L = (m, n) => LAT[((((m % per) + per) % per) * 157 + ((n + 512) & 255) * 263 + s * 7919) & 65535]; return mix(mix(L(i, j), L(i + 1, j), a), mix(L(i, j + 1), L(i + 1, j + 1), a), b) };
-const fbm = (u, v, per, s, o = 4) => { let a = .5, r = 0, t = 0; while (o--) { r += a * noise(u, v, per, s); t += a; u *= 2; v *= 2; per *= 2; a *= .5; s++ } return r / t };
-const TW = 1024, TH = 512;
-const steps = (cols, v) => cols[clamp(floor(v * cols.length), 0, cols.length - 1)];
-/* rough outlines, longitude then latitude, so Earth is recognizably Earth */
-const LAND = [
-  [-168, 66, -150, 71, -125, 70, -95, 72, -82, 67, -65, 60, -56, 52, -66, 45, -75, 38, -81, 30, -81, 25, -90, 30, -97, 26, -95, 18, -87, 21, -83, 10, -78, 8, -90, 14, -105, 20, -112, 28, -118, 34, -124, 42, -128, 51, -145, 60, -160, 57],
-  [-78, 8, -62, 10, -50, 1, -35, -6, -39, -16, -48, -27, -58, -36, -66, -45, -69, -54, -74, -50, -72, -33, -70, -18, -80, -5], [-50, 82, -22, 80, -22, 70, -42, 60, -53, 67, -60, 76],
-  [-10, 36, -9, 43, 0, 48, 8, 54, 6, 60, 15, 69, 28, 71, 45, 67, 70, 72, 100, 77, 140, 73, 178, 68, 162, 60, 155, 52, 140, 54, 130, 42, 121, 38, 121, 30, 108, 20, 106, 10, 100, 14, 97, 18, 88, 22, 80, 8, 73, 19, 66, 25, 57, 26, 52, 17, 44, 13, 35, 29, 36, 36, 27, 38, 22, 37, 15, 40, 8, 44, 0, 39],
-  [-17, 15, -10, 30, 0, 36, 11, 37, 20, 31, 33, 31, 43, 12, 51, 11, 40, -5, 40, -16, 33, -27, 20, -35, 14, -20, 9, 0, 8, 5, -8, 5], [114, -22, 130, -12, 137, -15, 142, -11, 153, -26, 149, -38, 138, -35, 128, -32, 115, -34], [44, -13, 50, -16, 46, -25, 43, -22], [96, 5, 105, -6, 118, -8, 119, 5, 109, 2], [132, -2, 145, -5, 150, -10, 138, -8], [130, 32, 141, 38, 142, 44, 137, 36], [-6, 50, 1, 52, -3, 59, -6, 56]];
-function texture(id) {
-  const c = document.createElement('canvas'); c.width = TW; c.height = TH; const k = c.getContext('2d', { willReadFrequently: true });
-  const px = fn => { const im = k.createImageData(TW, TH), d = im.data; for (let j = 0, o = 0; j < TH; j++)for (let i = 0; i < TW; i++, o += 4) { const p = fn(i / TW, j / TH); d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255 } k.putImageData(im, 0, 0) };
-  const blob = (col, u, v, a, b = a, r = 0) => { for (const s of [-1, 0, 1]) { k.fillStyle = col; k.beginPath(); k.ellipse((u + s) * TW, v * TH, a * 2 / max(.3, sin(v * PI)), b * 2, r, 0, TAU); k.fill() } };
-  const pal = (...a) => a.map(hex), F = (u, v, f, s, o) => fbm(u * f, v * f / 2, f, s, o);
-  if (id == 'mercury') { const p = pal('#7d6a68', '#97827a', '#b39c8c', '#c9b29e'); px((u, v) => steps(p, F(u, v, 8, 1) * 1.5 - .25)); for (let i = 0; i < 90; i++) { const u = h(i, 1), v = .08 + .84 * h(i, 2), r = 1.5 + h(i, 3) ** 3 * 13; blob('#dcc7b0', u, v, r * 1.18); blob('#77625f', u, v, r); blob('#94807a', u + .001, v + .004, r * .8) } }
-  if (id == 'venus') { const p = pal('#c9863a', '#dda04a', '#ecb964', '#f5d08a', '#fbe3b0'); px((u, v) => { const w = v + .09 * abs(((u * 2) % 1) * 2 - 1) * (v > .5 ? -1 : 1) * 0 + .05 * F(u, v, 4, 5); return steps(p, F(u + abs(v - .5) * .6, w * 5, 4, 2, 5) * 1.6 - .3) }) }
-  if (id == 'earth') {
-    const p = pal('#1f6fb8', '#2a82c9', '#3b95d8'); px((u, v) => steps(p, F(u, v, 6, 1) * 1.5 - .25)); k.fillStyle = '#5fae62'; for (const q of LAND) { k.beginPath(); for (let i = 0; i < q.length; i += 2)k.lineTo((q[i] + 180) / 360 * TW, (90 - q[i + 1]) / 180 * TH); k.closePath(); k.fill() }
-    const im = k.getImageData(0, 0, TW, TH), d = im.data, C = hex('#ffffff'); for (let j = 0, o = 0; j < TH; j++)for (let i = 0; i < TW; i++, o += 4) { const u = i / TW, v = j / TH, lat = abs(v - .5) * 180, green = d[o + 1] > d[o + 2]; let c2; if (green) { const dry = (lat > 13 && lat < 33 && F(u, v, 8, 9) > .4); if (dry) c2 = hex('#e3c27e'); else if (F(u, v, 10, 4) > .55) c2 = hex('#3f8f56') } if (lat > 76 + 6 * F(u, v, 8, 6)) c2 = C; if (F(u, v * 2.2, 7, 12, 5) > .63) c2 = C; if (c2) { d[o] = c2[0]; d[o + 1] = c2[1]; d[o + 2] = c2[2] } } k.putImageData(im, 0, 0)
-  }
-  if (id == 'mars') { const p = pal('#8f3a28', '#b84d2e', '#d4633a', '#e67d4c', '#f09a68'); px((u, v) => { const lat = abs(v - .5) * 180; if (v < .5 ? lat > 80 + 5 * F(u, v, 8, 3) : lat > 83) return [255, 244, 232]; return steps(p, F(u, v, 5, 7, 5) * 1.9 - .4 + .12 * cos(v * 6)) }); k.strokeStyle = '#6d2420'; k.lineCap = 'round'; k.lineWidth = 8; k.beginPath(); k.moveTo(.23 * TW, .535 * TH); k.quadraticCurveTo(.3 * TW, .56 * TH, .37 * TW, .545 * TH); k.stroke(); blob('#f3ab7c', .13, .4, 9); blob('#a8452c', .13, .4, 3); for (const [u, v] of [[.19, .47], [.18, .5], [.17, .54]]) { blob('#f3ab7c', u, v, 5); blob('#a8452c', u, v, 1.7) } }
-  if (id == 'jupiter') { const p = pal('#a65a42', '#c67a52', '#dda273', '#eec79a', '#f8e2c0'); px((u, v) => { const b = v + .022 * (F(u, v * 3, 10, 2) - .5) + .012 * sin(u * TAU * 6 + v * 40), q = .5 + .34 * sin(b * 47) + .22 * sin(b * 21 + 1); return steps(p, clamp(q * (1 - .5 * ss(.3, .5, abs(v - .5))) + .3 * (F(u, v * 4, 14, 5) - .5) + .1)) }); blob('#f8e2c0', .62, .63, 31, 15); blob('#c44f30', .62, .63, 26, 11); blob('#dd6a44', .62, .63, 18, 7); blob('#c44f30', .62, .63, 9, 3); for (let i = 0; i < 7; i++)blob('#fbecd2', .1 + i * .07, .72, 5, 3) }
-  if (id == 'saturn') { const p = pal('#c9995c', '#dcb171', '#eac88c', '#f3daa8', '#f9e8c4'); px((u, v) => steps(p, clamp(.55 + .28 * sin(v * 33 + .4) + .2 * sin(v * 71) - .3 * ss(.25, .5, abs(v - .5)) + .08 * (F(u, v * 5, 10, 5) - .5)))) }
-  if (id == 'uranus') { const p = pal('#74c5c8', '#8ad4d3', '#a2e1dd', '#c0eee8'); px((u, v) => steps(p, clamp(.95 - v * .95 + .05 * sin(v * 50)))) }
-  if (id == 'neptune') { const p = pal('#2746ac', '#3360cc', '#427ade', '#5c96ec'); px((u, v) => steps(p, clamp(.5 + .3 * sin(v * 26) + .5 * (F(u, v * 5, 8, 4) - .5)))); blob('#1c3590', .55, .62, 24, 11); for (let i = 0; i < 14; i++)blob('#e2f0ff', h(i, 1), .25 + h(i, 2) * .5, 9 + h(i, 3) * 15, 1.5); blob('#fff', .55, .68, 18, 1.8) }
-  if (id == 'pluto') { const p = pal('#7a5348', '#a87d68', '#cba48a', '#e3c6ac'); px((u, v) => steps(p, F(u, v, 6, 3) * 1.6 - .3 + .2 * (.5 - v))); k.fillStyle = '#fff3e2'; for (const s of [0]) { k.beginPath(); k.moveTo(.5 * TW, .66 * TH); k.bezierCurveTo(.36 * TW, .5 * TH, .42 * TW, .34 * TH, .5 * TW, .43 * TH); k.bezierCurveTo(.58 * TW, .34 * TH, .64 * TW, .5 * TH, .5 * TW, .66 * TH); k.fill() } }
-  return k.getImageData(0, 0, TW, TH).data;
-}
-const TEX = {}, MAPS = {}, BALL = {};
-/* for each pixel of a globe of this size and tilt: where on the map it looks */
-function ballMap(n, tilt) {
-  const key = n + '|' + tilt; if (MAPS[key]) return MAPS[key]; const lon = new Float32Array(n * n), lat = new Int32Array(n * n), nx = new Float32Array(n * n), ny = new Float32Array(n * n), nz = new Float32Array(n * n), a = new Uint8Array(n * n), ct = cos(tilt), st = sin(tilt), ck = cos(.32), sk = sin(.32);
-  for (let j = 0, o = 0; j < n; j++)for (let i = 0; i < n; i++, o++) { const X = (i + .5) / n * 2 - 1, Y = (j + .5) / n * 2 - 1, r2 = X * X + Y * Y; const e = (1 - sqrt(r2)) * n / 2 + .5; a[o] = clamp(e) * 255; if (e <= 0) continue; const Z = sqrt(max(0, 1 - r2)); nx[o] = X; ny[o] = Y; nz[o] = Z; const u = X * ct + Y * st, v = -X * st + Y * ct, v2 = v * ck + Z * sk * -1, z2 = Z * ck + v * sk; lon[o] = atan2(u, z2) / TAU; lat[o] = clamp(floor((Math.asin(clamp(v2, -1, 1)) / PI + .5) * TH), 0, TH - 1) * TW }
-  return MAPS[key] = { lon, lat, nx, ny, nz, a };
-}
-function globe(p, R, rot, lx, ly, lz) {
-  const n = R < 14 ? 28 : R < 30 ? 60 : R < 70 ? 140 : R < 110 ? 280 : R < 150 ? 420 : 560, b = BALL[p.id] ||= document.createElement('canvas'); if (b.width != n) { b.width = b.height = n }
-  const k = b.getContext('2d'), im = b._im?.width == n ? b._im : b._im = k.createImageData(n, n), d = im.data, m = ballMap(n, p.tilt), t = TEX[p.id] ||= texture(p.id);
-  for (let o = 0, q = 0; o < n * n; o++, q += 4) {
-    const al = m.a[o]; if (!al) { d[q + 3] = 0; continue } let u = m.lon[o] + rot; u -= floor(u); const s = (m.lat[o] + floor(u * TW)) * 4, l = m.nx[o] * lx + m.ny[o] * ly + m.nz[o] * lz;
-    const f = l > .42 ? 1 : l > .06 ? .8 : l > -.16 ? .5 : .27, hi = l > .9 ? 16 : 0; d[q] = t[s] * f + (1 - f) * 22 + hi; d[q + 1] = t[s + 1] * f + (1 - f) * 12 + hi; d[q + 2] = t[s + 2] * f + (1 - f) * 62 + hi; d[q + 3] = al
-  }
-  k.putImageData(im, 0, 0); return b;
-}
-function rings(sx, sy, R, front, kind) {
-  const c = main; c.save(); c.translate(sx, sy); c.rotate(kind == 'saturn' ? -.3 : 1.42); c.scale(1, kind == 'saturn' ? .34 : .3); c.beginPath(); c.rect(-R * 3, front ? 0 : -R * 9, R * 6, R * 9); c.clip();
-  for (const [r, w, col] of kind == 'saturn' ? [[1.36, .16, '#8d7560'], [1.64, .38, '#f0dcb0'], [1.76, .05, '#c9ad82'], [2.1, .28, '#d8bd90'], [2.2, .03, '#8d7560']] : [[1.72, .02, '#dffaf6'], [1.9, .05, '#dffaf6']]) { c.strokeStyle = col; c.lineWidth = R * w; c.globalAlpha = kind == 'saturn' ? 1 : .75; c.beginPath(); c.arc(0, 0, R * r, 0, TAU); c.stroke() }
-  c.restore();
-}
-
+/* The solar system and the galaxy, in 3D. Planet maps come from spacecraft (see CREDITS.md); positions, poles and stars are real. */
 const DAY0 = (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5;
 let days = DAY0, trueK = 0;
 /* the planet's real direction from the Sun on this date */
 function place(p) { const c = days / 36525, L = (p.L + p.n * c) * PI / 180, M = L - p.w * PI / 180, e = p.e, a = L + 2 * e * sin(M) + 1.25 * e * e * sin(2 * M), r = mix(p.R, p.au * 400 / 30.07, trueK); return { a, r, X: cos(a) * r, Z: sin(a) * r } }
+const cam = { yaw: 2.72, pitch: .5, dist: 900, X: 0, Z: 0, ox: 0, oy: 0, gz: 0 };
+let F = 900, hits = [], marks = [];
+function project(X, Y, Z) { const a = X - cam.X, b = Z - cam.Z, cy = cos(cam.yaw), sy = sin(cam.yaw), cp = cos(cam.pitch), sp = sin(cam.pitch), u = a * cy - b * sy, w = a * sy + b * cy, up = Y * cp + w * sp, dep = cam.dist + w * cp - Y * sp, k = F / max(1, dep); return { x: W / 2 + cam.ox + u * k, y: H / 2 + cam.oy - up * k, k, dep, v: [u, up, dep] } }
+/* a direction in ecliptic x, y, z as the camera sees it: right, up, forward */
+function toView(x, y, z) { const cy = cos(cam.yaw), sy = sin(cam.yaw), cp = cos(cam.pitch), sp = sin(cam.pitch), w = x * sy + y * cy; return [x * cy - y * sy, z * cp + w * sp, w * cp - z * sp] }
+const viewMat = () => [...toView(1, 0, 0), ...toView(0, 1, 0), ...toView(0, 0, 1)];
+const OB = 23.4393 * PI / 180, eq2ec = (ra, de) => { const x = cos(de) * cos(ra), y = cos(de) * sin(ra), z = sin(de); return [x, y * cos(OB) + z * sin(OB), z * cos(OB) - y * sin(OB)] };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(...v) || 1; return v.map(q => q / l) }, dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-const cam = { yaw: -.6, pitch: .5, dist: 900, X: 0, Z: 0, ox: 0, oy: 0, gz: 0 };
-let F = 900;
-function project(X, Y, Z) { const a = X - cam.X, b = Z - cam.Z, cy = cos(cam.yaw), sy = sin(cam.yaw), cp = cos(cam.pitch), sp = sin(cam.pitch), u = a * cy - b * sy, w = a * sy + b * cy, up = Y * cp + w * sp, dep = cam.dist + w * cp - Y * sp, k = F / max(1, dep); return { x: W / 2 + cam.ox + u * k, y: H / 2 + cam.oy - up * k, k, dep } }
-let hits = [];
-const STAR = Array.from({ length: 420 }, (_, i) => [h(i, 91) * TAU, h(i, 92) * 2 - 1, h(i, 93)]);
-function backdrop() {
-  const c = main, q = c.createRadialGradient(W / 2 + cam.ox, H / 2 + cam.oy, 0, W / 2 + cam.ox, H / 2 + cam.oy, max(W, H) * .8); q.addColorStop(0, '#2c1a52'); q.addColorStop(.45, '#1b1140'); q.addColorStop(1, '#0c0824'); c.fillStyle = q; c.fillRect(0, 0, W, H);
-  for (const [a, b, z] of STAR) { let u = ((a + cam.yaw * .5) % TAU + TAU) % TAU / TAU * (W + 60) - 30, v = ((b * .5 + .5 + cam.pitch * .25) % 1 + 1) % 1 * H, r = .4 + z ** 4 * 1.7; c.globalAlpha = .3 + .6 * abs(sin(T * (.3 + z * .6) + a * 9)); c.fillStyle = z > .8 ? '#ffd9b0' : z < .15 ? '#b8ccff' : '#fff'; c.beginPath(); c.arc(u, v, r, 0, TAU); c.fill() } c.globalAlpha = 1;
+/* what each globe is made of. pole: right ascension and declination. spin: turns per second on screen. air: colour, strength, height */
+const LOOK = {
+  mercury: { map: 'mercury', nor: 'mercury-n', bump: 1.9, pole: [281, 61.4], spin: .004, air: [.5, .45, .4, 0, .01], gain: 1.15 },
+  venus: { map: 'venus', nor: 0, bump: 0, pole: [272.8, 67.2], spin: -.003, air: [1.15, .72, .34, 1.1, .05], gain: 1.1, kind: 2 },
+  earth: { map: 'earth', ext: 'earth2', pole: [0, 90], spin: .012, air: [.22, .48, 1.25, .75, .035], gain: 1.25, kind: 1 },
+  mars: { map: 'mars', nor: 'mars-n', bump: 2.6, pole: [317.7, 52.9], spin: .012, air: [1, .62, .42, .55, .03], gain: 1.15 },
+  jupiter: { map: 'jupiter', pole: [268.1, 64.5], spin: .022, air: [1, .82, .62, .3, .018], gain: 1.02, soft: 1 },
+  saturn: { map: 'saturn', pole: [40.6, 83.5], spin: .02, air: [1, .85, .6, .35, .02], gain: 1.02, soft: 1, ring: 1 },
+  uranus: { map: 0, pole: [257.3, -15.2], spin: -.014, air: [.55, .95, 1.05, .8, .03], gain: 1, soft: 1, ring: 2, kind: 3 },
+  neptune: { map: 'neptune', pole: [299.4, 43.5], spin: .016, air: [.3, .52, 1.2, 1, .035], gain: 1.0, soft: 1 },
+  pluto: { map: 'pluto', nor: 'pluto-n', bump: 1.6, pole: [133, -6.2], spin: -.006, air: [.42, .62, 1, .7, .03], gain: 1.1 },
+  moon: { map: 'moon', nor: 'moon-n', bump: 1.6, pole: [270, 66.5], spin: .003, air: [0, 0, 0, 0, .01], gain: 1.1 }
+};
+/* moons that share the close-ups: parent, distance and size in planet radii, speed, tint */
+const MOONS = [['earth', 2.7, .272, .1, [1, 1, 1]], ['jupiter', 1.75, .045, .5, [1.5, 1.25, .55]], ['jupiter', 2.25, .038, .36, [1.35, 1.3, 1.2]], ['jupiter', 3, .062, .24, [1, .92, .82]], ['jupiter', 4.1, .058, .16, [.7, .66, .62]], ['saturn', 3.2, .075, .2, [1.5, 1.05, .5]], ['neptune', 2.7, .09, -.2, [1.3, 1.2, 1.18]], ['uranus', 2.7, .055, .2, [1.05, 1.02, 1]], ['pluto', 2.9, .5, .12, [.95, .88, .84]]];
+
+const pSky = GLOK && lazy(FULL, NOISE + DUST + `in vec2 uv;uniform sampler2D sky;uniform vec2 res,c;uniform float f,amt;uniform mat3 inv,gal;out vec4 o;void main(){vec2 p=vec2(uv.x,1.-uv.y)*res-c;vec3 d=gal*(inv*normalize(vec3(p.x/f,-p.y/f,1.)));vec2 q=vec2(atan(d.y,d.x)/6.2831853+.5,.5-asin(clamp(d.z,-1.,1.))/3.14159265);vec2 gx=dFdx(q),gy=dFdy(q);gx.x-=round(gx.x);gy.x-=round(gy.x);vec3 s=textureGrad(sky,q,gx,gy).rgb;s=pow(s,vec3(2.1));o=vec4((s*1.5+dust(d,dot(s,vec3(.45)))*1.3)*amt+vec3(.0012,.0016,.0034),1);}`);
+const pStars = GLOK && lazy(`layout(location=0)in vec2 rd;layout(location=1)in vec2 mc;uniform mat3 view;uniform vec2 res,c;uniform float f,dpr,time,amt,ob;out vec3 col;out float sz;
+void main(){float ra=rd.x*6.2831853,de=(rd.y-.5)*3.14159265;vec3 e=vec3(cos(de)*cos(ra),cos(de)*sin(ra),sin(de));e=vec3(e.x,e.y*cos(ob)+e.z*sin(ob),e.z*cos(ob)-e.y*sin(ob));vec3 v=view*e;if(v.z<.02){gl_Position=vec4(2);gl_PointSize=0.;return;}
+vec2 s=c+vec2(v.x,-v.y)*f/v.z;gl_Position=vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0,1);float m=mc.x*255./28.-1.5,bv=mc.y*255./100.-.4;float flux=pow(10.,-.4*(m-3.));float b=pow(flux,.62);
+sz=clamp(1.5+b*1.5,1.6,7.);gl_PointSize=sz*dpr;float tw=1.-.25*step(m,4.)*(.5+.5*sin(time*(2.+fract(ra*91.)*3.)+ra*77.));
+vec3 hot=vec3(.66,.78,1.25),mid=vec3(1.,.97,.92),cool=vec3(1.25,.82,.5);col=(bv<.5?mix(hot,mid,clamp((bv+.2)/.7,0.,1.)):mix(mid,cool,clamp((bv-.5)/1.2,0.,1.)))*(.25+b*1.35)*tw*amt;}`, 'in vec3 col;in float sz;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;o=vec4(col*(exp(-r*4.5)-.011),0);}');
+const pOrbit = GLOK && lazy(`uniform vec2 res,c;uniform float f,r,a0,w,cp,sp,cy,sy,dist;uniform vec2 at;out float s;out float e;out float dz;
+vec3 V(float t){float a=a0-t*6.2831853;vec2 q=vec2(cos(a),sin(a))*r-at;float ww=q.x*sy+q.y*cy;return vec3(q.x*cy-q.y*sy,ww*sp,dist+ww*cp);}
+void main(){int i=gl_VertexID/2;float t=float(i)/255.;s=t;e=gl_VertexID%2==0?-1.:1.;vec3 v=V(t),n=V(t+.002);dz=v.z;float z=max(v.z,1.),z2=max(n.z,1.);vec2 p=vec2(v.x,-v.y)*f/z,q=vec2(n.x,-n.y)*f/z2;vec2 d=normalize(q-p+1e-5);p+=c+vec2(-d.y,d.x)*e*w;gl_Position=v.z<2.?vec4(2.,2.,0.,0.):vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`, 'in float s,e,dz;uniform vec3 col;uniform float amt,dash;out vec4 o;void main(){if(dz<6.)discard;float k=.16+.84*pow(1.-s,3.);if(dash>.5&&fract(s*90.)>.5)discard;o=vec4(col*k*amt*(1.-e*e),0);}');
+const QUAD = `uniform vec2 res,c;uniform float f,span;uniform vec3 C;uniform float r;out vec2 px;void main(){vec2 q=vec2(gl_VertexID%2==0?-1.:1.,gl_VertexID<2?-1.:1.);vec2 m=c+vec2(C.x,-C.y)*f/C.z;px=m+q*r*span*f/max(C.z-r*1.02,r*.05);px=clamp(px,vec2(-4.),res+4.);gl_Position=vec4(px.x/res.x*2.-1.,1.-px.y/res.y*2.,0,1);}`;
+const RAY = 'vec3 rd=normalize(vec3((px.x-c.x)/f,-(px.y-c.y)/f,1.));float b=dot(rd,C);vec3 q=rd*b-C;float d=length(q);float pix=b/f/dpr;';
+const pBody = GLOK && lazy(QUAD, NOISE + `in vec2 px;uniform vec2 c;uniform float f,r,dpr,rot,bump,soft,gain,time,alpha;uniform float fill;uniform int kind,ring,hasMap;uniform vec3 C,S,tint;uniform vec4 air;uniform float airH;uniform mat3 B;uniform sampler2D map,nor,ext,rtex;out vec4 o;
+vec4 ringAt(float rr){if(ring==1){float u=(rr-1.236)/(2.27-1.236);if(u<0.||u>1.)return vec4(0);vec4 t=texture(rtex,vec2(u,.5));return vec4(pow(t.rgb*vec3(1.16,1.0,.8),vec3(1.5)),t.a);}
+ float a=0.;a+=.75*smoothstep(.018,.0,abs(rr-2.0));a+=.28*smoothstep(.01,.0,abs(rr-1.86));a+=.22*smoothstep(.01,.0,abs(rr-1.79));a+=.18*smoothstep(.01,.0,abs(rr-1.7));a+=.16*smoothstep(.01,.0,abs(rr-1.64));return vec4(vec3(.7,.85,.9),a);}
+vec2 sph(vec3 l){return vec2((atan(l.y,l.x)+rot)/6.2831853+.5,.5-asin(clamp(l.z,-1.,1.))/3.14159265);}
+vec4 tx(sampler2D s,vec2 u,vec2 gx,vec2 gy){return textureGrad(s,u,gx,gy);}
+void main(){${RAY}
+ float hs=sqrt(max(r*r-d*d,0.));vec3 n=(q-rd*hs)/r;vec3 L=normalize(S-C);vec3 l=vec3(dot(n,B[0]),dot(n,B[1]),dot(n,B[2]));vec2 u=sph(l);vec2 gx=dFdx(u),gy=dFdy(u);gx.x-=round(gx.x);gy.x-=round(gy.x);if(d>r*.995){gx=vec2(0);gy=vec2(0);}
+ float cov=clamp((r-d)/pix+.5,0.,1.);vec3 col=vec3(0);float nv=clamp(hs/r,0.,1.),mu=dot(n,L);
+ if(cov>0.){vec3 N=n;vec3 alb=vec3(.6);
+  if(kind==3){float lat=l.z;alb=mix(vec3(.20,.50,.58),vec3(.42,.72,.76),smoothstep(-.2,1.,lat));alb*=.97+.05*sin(lat*26.)*smoothstep(1.,.3,abs(lat))+.05*(fb3(vec3(l.xy*2.,l.z*14.),3)-.5);}
+  else if(hasMap==1){vec2 w=u;if(soft>.5&&ring!=1){float g=n2(vec2(u.x*40.,u.y*70.)+time*.05)-.5;w+=vec2(g*.0022,(n2(vec2(u.x*50.+9.,u.y*60.)-time*.05)-.5)*.0012);}alb=pow(tx(map,w,gx,gy).rgb,vec3(2.2));}
+  alb*=tint;{float y=dot(alb,vec3(.3,.6,.1));alb=max(mix(vec3(y),alb,1.08),0.)*mix(.92,.70,smoothstep(.3,.9,y));}
+  if(bump>0.){vec3 t=tx(nor,u,gx,gy).rgb*2.-1.;vec3 T=normalize(vec3(-l.y,l.x,1e-4)),Bt=cross(l,T);vec3 m=normalize(T*t.x*bump+Bt*t.y*bump+l*max(t.z,.2));N=normalize(B*m);}
+  float m2=dot(N,L),lit=max(m2,0.)*smoothstep(-.06,.12,mu);if(soft>.5)lit=pow(max(mu,0.),.85)*mix(1.,pow(nv,.42),.85);else lit*=mix(.86,1.,pow(nv,.35));
+  float ringSh=1.;if(ring>0){float k=dot(L,B[2]);float t=-dot(n,B[2])/(abs(k)<1e-3?1e-3:k);if(t>0.){float rr=length(n+L*t);ringSh=1.-ringAt(rr).a*(ring==1?.8:.25);}}
+  vec3 sun=vec3(1.5,1.43,1.34)*lit*ringSh;
+  if(kind==1){vec3 e=tx(ext,u,gx,gy).rgb;vec2 cu=u+vec2(time*.0006,0);float cl=tx(ext,cu,gx,gy).r;vec2 so=vec2(-dot(L,B*normalize(vec3(-l.y,l.x,1e-4))),0.)*.0035;float sh=tx(ext,cu+so,gx,gy).r;cl=smoothstep(.04,.95,cl);
+   vec3 hv=normalize(L-rd);float sp=pow(max(dot(n,hv),0.),90.)*1.6+pow(max(dot(n,hv),0.),14.)*.16;col=alb*sun*(1.-.6*smoothstep(.1,.9,sh));col+=e.b*sp*vec3(1.5,1.35,1.15)*smoothstep(0.,.2,mu)*(1.-cl);col=mix(col,vec3(.93,.95,1.)*vec3(1.12,1.09,1.05)*pow(max(mu,0.),.9)*(.62+.55*cl),cl*.94);
+   float nt=smoothstep(.08,-.16,mu);col+=nt*pow(e.g,1.4)*vec3(3.4,2.1,.95)*(1.-cl*.8);col+=vec3(1.1,.42,.14)*smoothstep(.2,.02,abs(mu-.05))*.10*(cl+.3);col+=vec3(.010,.014,.028)*(cl*.9+.35)*nt;}
+  else if(kind==2){float w=fb3(vec3(l.xy*1.6+l.z*.7,l.z*4.)+vec3(time*.012,0,0),5);float v=smoothstep(.34,.7,w+.12*sin(l.z*9.+l.x*2.));col=alb*sun;col=mix(col,vec3(1.,.80,.50)*sun*.8,v*.62+.12);}
+  else col=alb*sun+alb*(vec3(.010,.013,.022)+vec3(.13,.145,.18)*fill)*nv;
+  col*=gain;float rim=pow(1.-nv,3.2);col+=air.rgb*air.w*rim*smoothstep(-.18,.55,mu)*1.05;
+  col+=air.rgb*air.w*.05*max(mu,0.);
+ }
+ vec4 res=vec4(col*cov,cov);
+ /* thin glowing air beyond the edge */
+ if(air.w>0.){float hh=airH*r,x=(d-r)/hh;if(x>-.3){vec3 en=normalize(q);float g=smoothstep(-.28,.6,dot(en,L));float a=exp(-max(x,0.)*1.5)*(1.-cov)*g;res.rgb+=air.rgb*air.w*a*1.15;res.a=max(res.a,a*.25*min(air.w,1.));}}
+ if(ring>0){float k=dot(rd,B[2]);float t=dot(C,B[2])/(abs(k)<1e-4?1e-4:k);vec3 p=rd*t-C;float rr=length(p)/r;vec4 g=ringAt(rr);float fw=fwidth(rr);if(t>0.&&g.a>0.){float bL=dot(p,L);float sh=bL<0.?smoothstep(.965,1.02,length(p-L*bL)/r):1.;float fwd=pow(max(dot(rd,L),0.),6.);
+   vec3 rc=g.rgb*vec3(1.6,1.5,1.36)*(.34+.66*pow(abs(dot(L,B[2])),.35))*(sh*.985+.015)*(1.+fwd*1.2);rc+=0.;float grain=ring==1?.93+.14*h1(vec2(floor(rr*900.),1.)):1.;rc*=grain;float a=g.a*(ring==1?.96:.5);bool front=t<b-hs||d>r;
+   if(front)res=vec4(rc*a+res.rgb*(1.-a),a+res.a*(1.-a));else res=vec4(res.rgb+rc*a*(1.-res.a),res.a+a*(1.-res.a));}}
+ o=res*alpha;}`);
+const pSun = GLOK && lazy(QUAD, NOISE + `in vec2 px;uniform vec2 c;uniform float f,r,dpr,time,alpha,far;uniform vec3 C;uniform mat3 B;out vec4 o;void main(){${RAY}
+ float hs=sqrt(max(r*r-d*d,0.)),nv=hs/r;vec3 n=(q-rd*hs)/r;float cov=clamp((r-d)/pix+.5,0.,1.);vec3 col=vec3(0);
+ if(cov>0.){vec3 l=vec3(dot(n,B[0]),dot(n,B[1]),dot(n,B[2]));float a=time*.02;l.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*l.xy;vec3 w=vec3(fb3(l*3.+time*.03,3),fb3(l*3.+9.-time*.025,3),fb3(l*3.+20.,2))-.5;float big=fb3(l*4.+w*2.4,5),fine=fb3(l*26.+w*5.+time*.08,3),fil=1.-abs(2.*fb3(l*7.+w*4.+3.,4)-1.);
+  float v=big*.62+fine*.38;col=mix(vec3(1.5,.24,.02),vec3(3.2,1.25,.22),smoothstep(.34,.56,v));col=mix(col,vec3(5.2,3.3,1.25),smoothstep(.52,.72,v));col+=vec3(3.4,1.7,.5)*pow(fil,14.)*.9;float act=smoothstep(.62,.72,fb3(l*2.4+4.,3))*smoothstep(.75,.2,abs(l.z));col+=vec3(5.,3.2,1.6)*act*pow(fil,5.);col*=1.-.9*smoothstep(.70,.76,fb3(l*6.+31.,3))*smoothstep(.6,.2,abs(l.z));
+  col*=mix(.42,1.12,pow(nv,.55));col+=vec3(2.6,.7,.10)*pow(1.-nv,3.);col=mix(col,vec3(6.,4.6,2.6),far*.75);}
+ float x=max(d/r-1.,0.);vec2 an=normalize(vec2(dot(q,vec3(1,0,0)),dot(q,vec3(0,1,0)))+1e-5);float st=fb2(an*3.2+vec2(time*.015,x*.5),4),fl=fb2(an*9.+vec2(x*2.2-time*.12,4.),4);
+ float edge=exp(-x*13.)*(.55+1.5*smoothstep(.42,.75,fl))*1.5,cor=exp(-x*2.3)*(.10+.9*pow(st,2.6))*1.0+.035/(x*x*3.+.12)*exp(-x*.9);
+ float k=(1.-cov)*smoothstep(5.,2.2,x+1.);vec3 co=vec3(3.4,1.05,.18)*edge+vec3(1.7,.95,.42)*cor;o=vec4(col*cov+co*k,cov)*alpha;}`);
+const pBelt = GLOK && lazy(`uniform vec2 res,c;uniform float f,cp,sp,cy,sy,dist,time,dpr,r0,r1;uniform vec2 at;out float b;float q(float n){return fract(sin(n)*43758.5453);}void main(){float i=float(gl_VertexID),a=q(i*1.7)*6.2831853+time*.012*(.7+q(i*3.1)*.6),rr=mix(r0,r1,.5+(q(i*5.3)+q(i*7.9)-1.)*.5),y=(q(i*2.3)+q(i*4.7)-1.)*5.*(r1-r0)/34.;vec2 p=vec2(cos(a),sin(a))*rr-at;float w=p.x*sy+p.y*cy;vec3 v=vec3(p.x*cy-p.y*sy,y*cp+w*sp,dist+w*cp-y*sp);vec2 s=c+vec2(v.x,-v.y)*f/max(v.z,1.);gl_Position=v.z<12.?vec4(2.):vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0,1);float k=q(i*9.1);gl_PointSize=clamp((.35+k*k*.9)*f/v.z*.75,1.,5.)*dpr;b=(.10+.5*k*k)*clamp(v.z/60.,0.,1.);}`, 'in float b;uniform float amt;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;o=vec4(vec3(1.,.84,.66)*b*amt*(1.-r),0);}');
+
+let starBuf, starN = 0;
+function starData() { const b = atob(STARS), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++)u[i] = b.charCodeAt(i); starN = u.length / 6; starBuf = gl.createVertexArray(); gl.bindVertexArray(starBuf); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, u, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, true, 6, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 6, 4); gl.bindVertexArray(null) }
+/* galactic frame from equatorial (J2000), applied to ecliptic directions */
+const GAL = [[-.05487556, -.87343709, -.48383502], [.49410943, -.44482963, .74698224], [-.86766615, -.19807637, .45598378]].map(r => [r[0], r[1] * cos(OB) + r[2] * sin(OB), r[2] * cos(OB) - r[1] * sin(OB)]);
+const colMat = rows => [0, 1, 2].flatMap(c => rows.map(r => r[c])), transpose = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+const base = () => ({ res: [W, H], c: [W / 2 + cam.ox, H / 2 + cam.oy], f: F, dpr: GW / W, time: T });
+function backdrop(amt = 1, starAmt = 1) {
+  const v = viewMat(), b = base(); gl.disable(gl.BLEND); pSky().set({ ...b, sky: image('sky'), amt: .42 * amt, inv: transpose(v), gal: colMat(GAL) }); tri();
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); if (!starBuf) starData(); gl.bindVertexArray(starBuf); pStars().set({ ...b, view: v, ob: OB, amt: starAmt * 1.7 }); gl.drawArrays(gl.POINTS, 0, starN); gl.bindVertexArray(null);
 }
-function drawSun(s, R) {
-  const c = main, dot = (r, col) => { c.fillStyle = col; c.beginPath(); c.arc(s.x, s.y, r, 0, TAU); c.fill() };
-  if (R > 3) { c.save(); c.translate(s.x, s.y); c.rotate(T * .03); for (let i = 0; i < 24; i++) { c.rotate(TAU / 24); c.fillStyle = '#ff7a3a30'; c.beginPath(); c.moveTo(-R * .16, 0); c.lineTo(0, -R * (i % 2 ? 2.7 : 2.1) - sin(T * 1.2 + i) * R * .06); c.lineTo(R * .16, 0); c.fill() } c.restore(); dot(R * 1.62, '#f0523838'); dot(R * 1.32, '#ff8a3c80') }
-  dot(max(1.2, R), '#ffb23e'); if (R > 3) { dot(R * .84, '#ffd25e'); dot(R * .62, '#fff0b8') }
+/* the globe's own axes, seen by the camera */
+function axes(L) { const n = eq2ec(L.pole[0] * PI / 180, L.pole[1] * PI / 180), e1 = unit(cross([0, 0, 1], n).some(v => abs(v) > 1e-6) ? cross([0, 0, 1], n) : [1, 0, 0]), e2 = cross(n, e1); return [...toView(...e1), ...toView(...e2), ...toView(...n)] }
+function drawBody(L, C, r, S, o = {}) {
+  const map = L.map && image(L.map), nor = L.nor && image(L.nor); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  pBody().set({ fill: focus && focus != 'galaxy' ? 0 : 1, ...base(), ...o.base, C, r, S, span: L.ring && !o.noRing ? 2.4 : 1.35, B: o.B || axes(L), rot: (o.turn ?? T * L.spin) * TAU, bump: nor ? L.bump : 0, soft: L.soft || 0, gain: L.gain, alpha: o.alpha ?? 1, kind: L.kind || 0, ring: L.ring && !o.noRing ? L.ring : 0, hasMap: map ? 1 : 0, tint: o.tint || [1, 1, 1], air: L.air.slice(0, 4), airH: L.air[4], map, nor, ext: L.ext && image(L.ext), rtex: L.ring == 1 ? image('rings') : null });
+  quad();
 }
+const ring3 = (B, t, d) => [0, 1, 2].map(i => (B[i] * cos(t) + B[3 + i] * sin(t)) * d);
+let shown3 = [];
 function drawSystem(focus, labels, alpha, near = 0) {
-  const c = main; hits = []; const list = PLANETS.filter(p => !p.secret || STATE.pluto).map(p => { const q = place(p), s = project(q.X, 0, q.Z); return { p, q, s, R: max(1.6, mix(p.r * mix(W < 761 ? 1.7 : 1.3, 1, near), .02, ss(0, 1, trueK)) * s.k) } }), boxes = [];
-  c.globalAlpha = alpha; c.lineWidth = 1.2;
-  for (const { p, q } of list) { const on = focus == p.id; c.strokeStyle = on ? '#ffd25e' : '#f3dcc2'; c.globalAlpha = alpha * (on ? .75 : .26) * (cam.dist < 160 ? clamp((cam.dist - 40) / 120) : 1); if (c.globalAlpha < .01) continue; if (p.secret) c.setLineDash([4, 6]); c.beginPath(); let pen = 0; for (let i = 0; i <= 120; i++) { const a = q.a + i * TAU / 120, s = project(cos(a) * q.r, 0, sin(a) * q.r); if (s.dep < 8) { pen = 0; continue } pen ? c.lineTo(s.x, s.y) : c.moveTo(s.x, s.y); pen = 1 } c.stroke(); c.setLineDash([]) }
-  const sun = project(0, 0, 0), all = [...list, { sun: 1, s: sun, R: max(1.4, mix(30, .062, ss(0, 1, trueK)) * sun.k) }].sort((a, b) => b.s.dep - a.s.dep), sr = all.find(o => o.sun).R * 1.2; if (labels > .02) boxes.push([sun.x - sr, sun.y - sr, sun.x + sr, sun.y + sr]); c.globalAlpha = alpha;
+  hits = []; const real = ss(0, 1, trueK), list = PLANETS.filter(p => !p.secret || STATE.pluto).map(p => { const q = place(p), s = project(q.X, 0, q.Z), wr = mix(p.r * mix(W < 761 ? 1.7 : 1.3, 1, near), .02, real); return { p, q, s, wr, R: max(1.6, wr * s.k) } });
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); const b = base(), cp = cos(cam.pitch), sp = sin(cam.pitch), cy = cos(cam.yaw), sy = sin(cam.yaw), geo = { ...b, cp, sp, cy, sy, dist: cam.dist, at: [cam.X, cam.Z] };
+  const lineAmt = alpha * (cam.dist < 160 ? clamp((cam.dist - 34) / 126) : 1);
+  if (lineAmt > .01) { const m = mix, r0 = m(160, 2.15 * 13.3, trueK), r1 = m(182, 3.25 * 13.3, trueK); pBelt().set({ ...geo, r0, r1, amt: alpha * (1 - near * .85) }); gl.drawArrays(gl.POINTS, 0, W < 761 ? 1600 : 3200);
+    for (const { p, q } of list) { const c = hexc(p.col); pOrbit().set({ ...geo, r: q.r, a0: q.a, w: 1.15, col: c.map(v => .10 + v * .5), amt: lineAmt * (1 - near * .72), dash: p.secret ? 1 : 0 }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 512) } }
+  const sun = project(0, 0, 0), sr = mix(30, .062, real), all = [...list, { sun: 1, s: sun, wr: sr, R: max(1.4, sr * sun.k) }].sort((a, b) => b.s.dep - a.s.dep);
   for (const o of all) {
-    if (o.s.dep < 3) continue; const { p, s, R } = o; c.globalAlpha = alpha * (near && o.p?.id != focus && !(o.sun && focus == 'sun') ? 1 - near * ss(6, 24, R) : 1); if (o.sun) { drawSun(s, R); hits.push({ id: 'sun', x: s.x, y: s.y, r: max(24, R) }); continue }
-    if (s.x < -R * 3 || s.x > W + R * 3 || s.y < -R * 3 || s.y > H + R * 3) continue;
-    const l = [-o.q.X, 0, -o.q.Z], n = hypot(l[0], l[2]) || 1, a = l[0] / n, b = l[2] / n, cy = cos(cam.yaw), sy = sin(cam.yaw), u = a * cy - b * sy, w = a * sy + b * cy, lx = u, ly = -w * sin(cam.pitch), lz = -w * cos(cam.pitch);
-    const ring = (p.id == 'saturn' || p.id == 'uranus') && R > 3; if (R < 3) { c.fillStyle = p.col; c.beginPath(); c.arc(s.x, s.y, R, 0, TAU); c.fill() } else {
-      if (ring) rings(s.x, s.y, R, 0, p.id); if (R > 20) { c.fillStyle = p.col + '26'; c.beginPath(); c.arc(s.x, s.y, R * 1.07, 0, TAU); c.fill() }
-      c.imageSmoothingQuality = 'high'; c.drawImage(globe(p, R, T * (p.id == 'venus' ? -.006 : p.id == 'mercury' ? .006 : .022) + p.au, lx, ly, lz), s.x - R, s.y - R, R * 2, R * 2); if (ring) rings(s.x, s.y, R, 1, p.id);
-      if (p.id == 'earth' && R > 8) { const t = T * .12, mx = s.x + cos(t) * R * 2.3, my = s.y + sin(t) * R * .7 - R * .3; if (sin(t) > -.35 || abs(cos(t)) > .5) { c.fillStyle = '#8f8a9e'; c.beginPath(); c.arc(mx, my, R * .27, 0, TAU); c.fill(); c.fillStyle = '#dcd8e2'; c.beginPath(); c.arc(mx + lx * R * .05, my + ly * R * .05, R * .22, 0, TAU); c.fill() } }
-    }
-    hits.push({ id: p.id, x: s.x, y: s.y, r: max(24, R * 1.1) });
-    }
-  /* names, biggest planets first; one that would land on another is left to the stops below */
-  if (labels > .02) for (const { p, s, R } of list.filter(o => o.p.id != focus).sort((a, b) => b.p.r * (trueK > .5 ? b.p.au : 1) - a.p.r * (trueK > .5 ? a.p.au : 1))) {
-    c.globalAlpha = alpha * labels; c.font = '700 14px Figtree,system-ui,sans-serif'; c.textAlign = 'center'; const ty = s.y + max(R * (p.id == 'saturn' ? 1.25 : 1.1), 3) + 17, hw = c.measureText(p.name).width / 2 + 3, bx = [s.x - hw, ty - 13, s.x + hw, ty + 4]; if (bx[0] < 2 || bx[2] > W - 2) continue; if (boxes.some(q => q[0] < bx[2] && q[2] > bx[0] && q[1] < bx[3] && q[3] > bx[1])) continue; boxes.push(bx); c.lineWidth = 4; c.strokeStyle = '#1b1140cc'; c.lineJoin = 'round'; c.strokeText(p.name, s.x, ty); c.fillStyle = '#fff3dc'; c.fillText(p.name, s.x, ty);
+    const { p, s } = o; if (s.dep < 3) continue; const al = alpha * (near && o.p?.id != focus && !(o.sun && focus == 'sun') ? 1 - near * ss(6, 24, o.R) * (o.sun ? .0 : 1) : 1) * (near && o.p?.id != focus && !(o.sun && focus == 'sun') ? mix(1, ss(cam.dist * .75, cam.dist * 1.0, s.dep), near) : 1); if (al < .01) continue; const r = max(o.wr, (o.sun ? 1.4 : 1.1) / s.k);
+    if (o.sun) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); pSun().set({ ...b, C: s.v, r, span: 5, alpha: al, far: 1 - ss(20, 90, o.R), B: axes({ pole: [286, 63.9] }) }); quad(); hits.push({ id: 'sun', x: s.x, y: s.y, r: max(24, o.R) }); continue }
+    if (s.x < -o.R * 4 || s.x > W + o.R * 4 || s.y < -o.R * 4 || s.y > H + o.R * 4) continue; const L = LOOK[p.id], B = axes(L), ms = near > .02 && p.id == focus ? MOONS.filter(m => m[0] == p.id).map(m => { const v = ring3(B, T * m[3] * .5 + m[1] * 9 + 2.2, m[1] * r).map((q, i) => q + s.v[i]); return { m, v } }) : [];
+    const moon = ({ m, v }) => { if (v[2] > 4) drawBody(LOOK.moon, v, m[2] * r, sun.v, { tint: m[4], alpha: al * ss(.02, .8, near) }) };
+    ms.filter(q => q.v[2] > s.dep).forEach(moon); drawBody(L, s.v, r, sun.v, { B, alpha: al }); ms.filter(q => q.v[2] <= s.dep).forEach(moon); hits.push({ id: p.id, x: s.x, y: s.y, r: max(24, o.R * 1.1) });
   }
+  shown3 = labels > .02 ? { list, sun, sr: all.find(o => o.sun).R * 1.25, a: alpha * labels, focus } : null;
+}
+const hexc = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+/* names, biggest planets first; one that would land on another is left to the stops below */
+function names() {
+  if (!shown3) return; const { list, sun, sr, a, focus } = shown3, c = main, boxes = [[sun.x - sr, sun.y - sr, sun.x + sr, sun.y + sr]]; c.font = '500 14px Figtree,system-ui,sans-serif'; c.textAlign = 'center';
+  for (const { p, s, R } of list.filter(o => o.p.id != focus).sort((a, b) => b.p.r * (trueK > .5 ? b.p.au : 1) - a.p.r * (trueK > .5 ? a.p.au : 1))) { c.globalAlpha = a * .92; const ty = s.y + max(R * (p.id == 'saturn' ? 1.5 : 1.12), 3) + 18, hw = c.measureText(p.name).width / 2 + 4, bx = [s.x - hw, ty - 13, s.x + hw, ty + 4]; if (bx[0] < 2 || bx[2] > W - 2 || boxes.some(q => q[0] < bx[2] && q[2] > bx[0] && q[1] < bx[3] && q[3] > bx[1])) continue; boxes.push(bx); c.shadowColor = '#000'; c.shadowBlur = 6; c.fillStyle = '#f4efe6'; c.fillText(p.name, s.x, ty); c.shadowBlur = 0 }
   c.globalAlpha = 1;
 }
 
-/* ---------- pictures for the galaxy ---------- */
-function paint(n, m, fn) { const c = document.createElement('canvas'); c.width = n; c.height = m; const k = c.getContext('2d'), im = k.createImageData(n, m); for (let j = 0, o = 0; j < m; j++)for (let i = 0; i < n; i++, o += 4) { const p = fn(i / n, j / m); im.data[o] = p[0]; im.data[o + 1] = p[1]; im.data[o + 2] = p[2]; im.data[o + 3] = p[3] ?? 255 } k.putImageData(im, 0, 0); return c }
-const ramp = (st, v) => { v = clamp(v) * (st.length - 1); const i = min(st.length - 2, floor(v)), f = v - i; return [0, 1, 2].map(k => mix(st[i][k], st[i + 1][k], f)) };
-const nb = (a, b, s, o) => fbm(a, b, 512, s, o);
-const ART = {
-  milky: () => paint(520, 520, (u, v) => { const a = (u - .5) * 2, b = (v - .5) * 2, r = hypot(a, b), th = atan2(b, a); if (r >= 1) return [0, 0, 0, 0]; const arm = .5 + .5 * cos(2 * (th - 3 * Math.log(r + .06)) + .6), n = nb(a * 7 + 20, b * 7 + 20, 3), f = h(floor(u * 520) + floor(v * 520) * 431, 5), bar = exp(-((a * .9 + b * .45) ** 2 * 14 + (b * .9 - a * .45) ** 2 * 90)), disk = exp(-r * 2.3) * (.25 + 1.3 * arm ** 2 * (.4 + n)), bul = exp(-r * r * 60) * 1.4 + bar * .8, dust = ss(.45, .62, n) * (1 - arm) * .6; let e = floor((disk * 1.5 + bul) * (1 - dust) * 12) / 12; const kn = f > .985 && r > .08 ? arm * exp(-r * 1.6) * 1.5 : 0, c = ramp([[62, 40, 130], [120, 92, 214], [214, 170, 230], [255, 214, 160], [255, 246, 220]], bul * .8 + e * .72); return [min(255, c[0] + kn * 160), min(255, c[1] + kn * 120), min(255, c[2] + kn * 150), 255 * clamp(e * 2.4 + kn) * (1 - ss(.72, 1, r))] }),
-  orion: () => neb([[16, 8, 38], [70, 18, 74], [176, 40, 92], [244, 112, 92], [255, 196, 142], [255, 244, 220]], .42, .5, 1),
-  crab: () => paint(320, 200, (u, v) => { const a = (u - .5) * 3.2, b = (v - .5) * 2.6, r = hypot(a, b * 1.15), n = 1 - abs(nb(u * 11 + 5, v * 8 + 5, 8) * 2 - 1), s = ss(1.05, .3, r + .3 * nb(u * 6, v * 5, 2)), fil = n ** 6 * s * 1.7, core = exp(-r * r * 6); return [min(255, 14 + fil * 250 + core * 90), min(255, 10 + fil * 120 + core * 170), min(255, 34 + fil * 70 + core * 230)] }),
-  eagle: () => paint(320, 200, (u, v) => { const n = nb(u * 8 + 3, v * 8, 4), sk = ramp([[18, 46, 92], [40, 110, 150], [120, 180, 180], [236, 206, 150]], v * .7 + n * .5 - .1); let ins = 0; for (const [c, t, w] of [[.3, .14, .1], [.52, .32, .075], [.7, .5, .06]]) { const e = w * (.55 + v * .7) * (1 + .7 * (n - .5)), x = c + .05 * sin(v * 5 + c * 9) - (1 - v) * .06; ins = max(ins, ss(e, e * .72, abs(u - x)) * ss(t, t + .05, v + (n - .5) * .16)) } const p = ramp([[52, 18, 30], [140, 62, 40], [216, 138, 74]], n * 1.4 - .3); return [0, 1, 2].map(i => mix(sk[i], p[i], ins)) }),
-  hole: () => paint(320, 200, (u, v) => { const a = (u - .5) * 3.6, b = (v - .5) * 2.25, r = hypot(a, b); let e = 0; const ringR = abs(r - .52); e += exp(-ringR * ringR * 220) * 1.1 * (1 - .4 * a); const dr = hypot(a, b * 5.2); if (dr > .62 && dr < 1.6 && !(r < .46 && b < 0)) e += ss(.62, .72, dr) * ss(1.6, .8, dr) * (1.15 - .5 * a) * (.7 + .5 * nb(dr * 14, atan2(b * 5.2, a) * 2 + 9, 3)); if (r < .46 && b < .06) e *= .1; const c = ramp([[10, 4, 14], [150, 30, 14], [240, 110, 30], [255, 200, 110], [255, 250, 230]], e * .8); return c })
-};
-function neb(pal, cx, cy, s) { return paint(320, 200, (u, v) => { const a = u * 4.2, b = v * 2.7, q = nb(a, b, 1), r = nb(a + 3 * q, b + 2 * q, 4), d = nb(a + 2.4 * r, b + 3 * r, 7), core = exp(-((u - cx) ** 2 * 7 + (v - cy) ** 2 * 7)); return ramp(pal, d * .72 * (.35 + core * 1.25) + core * .24 - .02) }) }
-const ARTC = {}, art = k => ARTC[k] ||= ART[k]();
-let marks = [];
+/* ---------- the galaxy: a real 3D disc built from thin sheets, with stars scattered through it ---------- */
+const gcam = { yaw: .5, pitch: .62 };
+const GV = `uniform vec2 res,c;uniform float f,dist,R;uniform mat3 view;vec4 put(vec3 p){vec3 v=view*p*R;v.z+=dist;if(v.z<.05*R)return vec4(2.);vec2 s=c+vec2(v.x,-v.y)*f/v.z;return vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0,1);}`;
+const pGal = GLOK && lazy(GV + 'uniform float z;out vec2 u;void main(){vec2 q=vec2(gl_VertexID%2==0?-1.:1.,gl_VertexID<2?-1.:1.);u=q*.5+.5;gl_Position=put(vec3(q,z));}', 'in vec2 u;uniform sampler2D map;uniform float amt,z,thick;out vec4 o;void main(){vec3 s=pow(texture(map,u,-.4).rgb,vec3(1.9));vec3 b=pow(textureLod(map,u,4.5).rgb,vec3(1.9));float r=length(u*2.-1.);float l=dot(b,vec3(.33));float h=.010+.13*exp(-r*7.5)+.018*l;float k=exp(-(z*z)/(h*h));vec3 c=mix(s,b,clamp(abs(z)/.03,0.,.85))*k;c*=mix(.5,1.,smoothstep(.0,.5,r));c/=1.+.55*max(c.r,max(c.g,c.b));float dust=k*smoothstep(.0,.30,max(b.r-s.r*1.2,0.))*exp(-abs(z)*90.);o=vec4(c*amt*thick,dust*.55*amt);}');
+const pGst = GLOK && lazy(GV + 'layout(location=0)in vec3 p;layout(location=1)in vec4 k;uniform float dpr,amt,time;out vec3 col;void main(){gl_Position=put(p);float w=k.a*3.1+.5;gl_PointSize=clamp(w*(R*f/dist)/520.,1.,7.)*dpr;col=k.rgb*(.25+k.a*k.a*2.6)*amt*(.85+.15*sin(time*2.+p.x*900.));}', 'in vec3 col;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;o=vec4(col*(exp(-r*4.)-.018),0);}');
+let galBuf, galN = 0;
+function galStars() {
+  const im = IMG.galaxy?.ok && IMG.galaxy.im; if (!im) return; const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const k = c.getContext('2d'); k.drawImage(im, 0, 0, n, n); const d = k.getImageData(0, 0, n, n).data, cnt = W < 761 ? 16000 : 34000, out = new Float32Array(cnt * 7); let i = 0, s = 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  while (i < cnt) { const u = rnd(), v = rnd(), q = (floor(v * n) * n + floor(u * n)) * 4, l = (d[q] + d[q + 1] + d[q + 2]) / 765; if (rnd() > l * 1.2 + .015) continue; const a = u * 2 - 1, b = v * 2 - 1, r = hypot(a, b); if (r > 1) continue; const g = (rnd() + rnd() + rnd() - 1.5) * .9, t = d[q] / 255, bl = d[q + 2] / 255, m = max(t, bl, .05); out.set([a, b, g * (.028 + .11 * exp(-r * 7)), .25 + .75 * t / m, .3 + .62 * d[q + 1] / 255 / m, .25 + .85 * bl / m, Math.pow(rnd(), 7)], i++ * 7) }
+  galN = cnt; galBuf = gl.createVertexArray(); gl.bindVertexArray(galBuf); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12); gl.bindVertexArray(null);
+}
+function galProject(x, y, z) { const v = galView.v, R = galView.R, q = [0, 1, 2].map(i => (v[i] * x + v[3 + i] * y + v[6 + i] * z) * R), k = galView.f / (q[2] + galView.dist); return [galView.c[0] + q[0] * k, galView.c[1] - q[1] * k] }
+let galView = null;
 function drawGalaxy(gz, focus) {
-  const c = main, e = gz * gz * (3 - 2 * gz), fit = min(W * .46, H * .5, 620), R = fit * exp((1 - e) * 5.5), sx = -.52 * R, cx = W / 2 + cam.ox * e, cy = H / 2 + cam.oy * e, gx = mix(cx - sx, cx, ss(.55, 1, e)), gy = cy, sq = mix(.5, .56, e); marks = [];
-  c.save(); c.globalAlpha = ss(.05, .5, gz); c.translate(gx, gy); c.scale(1, sq); c.rotate(-.05); if (R < 6000) c.drawImage(art('milky'), -R, -R, R * 2, R * 2); c.restore();
-  if (gz > .85) {
-    c.globalAlpha = ss(.85, 1, gz); c.font = '700 14px Figtree,system-ui,sans-serif';
-    LANDMARKS.forEach((m, i) => {
-      const far = m.id == 'andromeda', px = far ? min(gx + R * 1.02, W - (W > 760 ? 480 : 62)) : gx + m.x * R, py = far ? max(gy - R * .5, H < 600 ? 60 : 110) : gy + m.y * R * sq, len = [44, 46, 82, 80, 76, 0][i], ly = far ? py + 34 : py - m.up * len, on = focus == m.id, col = on ? '#ffd25e' : '#fff3dc';
-      if (far) { c.save(); c.translate(px, py); c.rotate(-.5); c.scale(1, .4); c.drawImage(art('milky'), -26, -26, 52, 52); c.restore() } else { c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); c.moveTo(px, py); c.lineTo(px, ly + m.up * 4); c.stroke(); c.fillStyle = m.id == 'home' ? '#e5352b' : col; c.beginPath(); c.arc(px, py, on || m.id == 'home' ? 5 : 3.5, 0, TAU); c.fill(); c.strokeStyle = '#1b1140'; c.stroke() }
-      c.textAlign = far ? 'center' : m.id == 'crab' ? 'center' : m.x < -.3 ? 'left' : 'center'; const tx = c.textAlign == 'left' ? px - 6 : px, ty = ly + (far ? 0 : m.up > 0 ? -4 : 16); c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#1b1140d0'; c.strokeText(m.name, tx, ty); c.fillStyle = col; c.fillText(m.name, tx, ty); marks.push({ id: m.id, x: tx + (c.textAlign == 'left' ? 45 : 0), y: ty - 4, r: 30 }, { id: m.id, x: px, y: py, r: 10 });
-    }); c.globalAlpha = 1;
-  }
+  const e = gz * gz * (3 - 2 * gz), fit = min(W * .47, H * (portrait() ? .3 : .62), 760), zoomed = exp((1 - e) * 5.2), cy = cos(gcam.yaw), sy = sin(gcam.yaw), cp = cos(gcam.pitch), sp = sin(gcam.pitch), v = [cy, sy * sp, sy * cp, -sy, cy * sp, cy * cp, 0, cp, -sp], f = max(W, H) * 1.1, R = 1, dist = f / (fit * zoomed) * 1.0 + .0;
+  /* on the way out, start at home and drift to the middle */
+  const hx = LANDMARKS[0].x, hy = LANDMARKS[0].y, hv = [0, 1, 2].map(i => v[i] * hx + v[3 + i] * hy), pull = 1 - ss(.45, 1, e), c = [W / 2 + cam.ox * e, H / 2 + cam.oy * e]; galView = { v, R, f, dist, c };
+  const pv = [c[0] - hv[0] * f / dist * pull, c[1] + hv[1] * f / dist * pull]; galView.c = pv; const geo = { res: [W, H], c: pv, f, dist, R, view: v, dpr: GW / W, time: T }, amt = ss(.04, .5, gz), map = image('galaxy'); if (!map) return;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const n = W < 761 ? 11 : 17, order = sp > 0 ? 1 : -1; for (let i = 0; i < n; i++) { const t = (i / (n - 1) * 2 - 1) * order, z = t * abs(t) * .13; pGal().set({ ...geo, z, map, amt, thick: (i == (n - 1) / 2 ? .95 : .13 + .13 * abs(t)) }); quad() }
+  if (!galBuf) galStars(); if (galBuf) { gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(galBuf); pGst().set({ ...geo, amt }); gl.drawArrays(gl.POINTS, 0, galN); gl.bindVertexArray(null) }
+}
+function galaxyNames(gz, focus) {
+  marks = []; if (gz < .85 || !galView) return; const c = main; c.globalAlpha = ss(.85, 1, gz); c.font = '500 14px Figtree,system-ui,sans-serif';
+  LANDMARKS.forEach((m, i) => {
+    const far = m.id == 'andromeda', on = focus == m.id, [px, py] = far ? [min(W * (W > 760 ? .5 : .86) + (W > 760 ? min(W * .1, 150) : 0), W - 60), portrait() ? 128 : H < 600 ? 70 : 118] : galProject(m.x, m.y, 0), len = [58, H < 600 ? 34 : 74, 112, 96, 96, 0][i], ly = far ? py + 30 : py - m.up * len, col = on ? '#ffc46b' : '#f4efe6'; c.shadowColor = '#000'; c.shadowBlur = 5; c.lineJoin = 'round';
+    if (!far) { c.strokeStyle = col; c.lineWidth = 1; c.globalAlpha = ss(.85, 1, gz) * (on ? 1 : .7); c.beginPath(); c.moveTo(px, py - m.up * 7); c.lineTo(px, ly + m.up * 6); c.stroke(); c.beginPath(); c.arc(px, py, 6, 0, TAU); c.stroke(); if (on) { c.fillStyle = col; c.beginPath(); c.arc(px, py, 2.6, 0, TAU); c.fill() } }
+    c.fillStyle = col; c.textAlign = far || m.id == 'crab' || m.x >= -.3 ? 'center' : 'left'; const tx = c.textAlign == 'left' ? px - 4 : px, ty = ly + (far ? 0 : m.up > 0 ? -4 : 16); c.globalAlpha = ss(.85, 1, gz); c.strokeStyle = 'rgba(5,6,10,.85)'; c.lineWidth = 4; c.strokeText(m.name, tx, ty); c.fillText(m.name, tx, ty); marks.push({ id: m.id, x: tx + (c.textAlign == 'left' ? 45 : 0), y: ty - 4, r: 30 }, { id: m.id, x: px, y: py, r: 14 }); c.shadowBlur = 0;
+  }); c.globalAlpha = 1;
 }

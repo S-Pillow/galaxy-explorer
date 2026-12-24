@@ -24,6 +24,19 @@ const SRC = {
   m31: 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/'
 };
 
+/* The headline shown above each fact, in the same order as the facts. */
+const HEADLINES = {
+ "mercury": [ "A Sun three times wider", "One day, two years", "800° by day, −290° by night", "29 miles every second", "Ice, right next to the Sun", "A metal core with a thin coat of planet", "You could outride the sunset" ],
+ "venus": [ "Hot enough to melt lead", "Hotter than Mercury", "93 times the pressure", "The Sun rises in the west", "One spin outlasts the year", "Clouds of acid", "Two hours, tops" ],
+ "earth": [ "71% ocean", "Eight-minute-old sunlight", "30 Earths to the Moon", "The planet not named for a god", "The mountains nobody sees", "Moving at fingernail speed", "365 and a quarter" ],
+ "mars": [ "Blue sunsets", "A planet gone rusty", "A volcano as wide as Arizona", "A canyon 2,400 miles long", "40 extra minutes a day", "Dust for months", "A moon on borrowed time" ],
+ "jupiter": [ "There is no ground", "A storm wider than Earth", "The shortest day of all", "Outweighs everything else, twice", "A moon bigger than Mercury", "The most volcanic place we know", "An ocean under the ice" ],
+ "saturn": [ "Enormous, and 30 feet thick", "From dust specks to mountains", "Lighter than water", "274 moons", "Lakes of methane", "A six-sided storm", "1,600 feet per second" ],
+ "uranus": [ "Tipped on its side", "21 years of winter darkness", "−371°F", "Why it’s blue-green", "Moons out of Shakespeare", "Thirteen faint rings", "Almost named George" ],
+ "neptune": [ "The fastest winds of any planet", "Found with math", "One year, 165 of yours", "900 times dimmer", "The moon that runs backward", "Geysers five miles high", "One visitor, ever" ],
+ "pluto": [ "A heart you can see from space", "Named by an 11-year-old", "Demoted in 2006", "Still on its first lap", "A moon half its size", "6% of your weight", "Noon, at 1/900 power" ]
+};
+
 /* L, rate (degrees per century), longitude of perihelion, eccentricity: JPL approximate positions, table 1 (1800 to 2050).
    au: distance from the Sun. R, r: friendly orbit and planet sizes for the poster view. g: gravity, Earth = 1 (NASA fact sheet). */
 const PLANETS = [
@@ -169,10 +182,10 @@ const SUN = { id: 'sun', name: 'The Sun', kind: 'Star', line: 'Everything on thi
 
 /* Distances along the line from the Sun, as a share of the galaxy's radius. Directions are simplified. */
 const LANDMARKS = [
-  { id: 'home', name: 'You are here', x: -.52, y: 0, up: 1, dist: 'Home', text: 'Our whole solar system is inside this dot. The Milky Way is about 100,000 light-years across and holds 100 to 400 billion stars.', src: 'milky', art: 'milky' },
+  { id: 'home', name: 'You are here', x: -.52, y: 0, up: 1, dist: 'Home', text: 'Our whole solar system is inside this dot. The Milky Way is about 100,000 light-years across and holds 100 to 400 billion stars.', src: 'milky', art: 'home' },
   { id: 'orion', name: 'Orion Nebula', x: -.55, y: .012, up: -1, dist: '1,500 light-years away', text: 'A huge cloud where new stars are being made. It’s the closest large star factory to Earth, and you can see it without a telescope.', src: 'm42', art: 'orion' },
   { id: 'crab', name: 'Crab Nebula', x: -.65, y: -.02, up: 1, dist: '6,500 light-years away', text: 'The wreck of a star that exploded. Chinese astronomers saw it in 1054, when it was bright enough to show in daytime for nearly a month.', src: 'm1', art: 'crab' },
-  { id: 'eagle', name: 'Pillars of Creation', x: -.385, y: .05, up: -1, dist: '7,000 light-years away', text: 'Towers of gas and dust 4 to 5 light-years tall. They’re only a small part of the Eagle Nebula, where stars are being born.', src: 'm16', art: 'eagle' },
-  { id: 'center', name: 'Sagittarius A*', x: 0, y: 0, up: 1, dist: '26,000 light-years away', text: 'The black hole in the middle of our galaxy. It has the mass of about four million Suns. Best admired from a distance.', src: 'sgr', art: 'hole' },
-  { id: 'andromeda', name: 'Andromeda', x: 1.08, y: -.62, up: -1, dist: '2.5 million light-years away', text: 'Another galaxy entirely, far off this map. On a dark night you can see it with nothing but your eyes.', src: 'm31', art: 'milky' }
+  { id: 'eagle', name: 'Pillars of Creation', x: -.385, y: .05, up: -1, dist: '7,000 light-years away', text: 'Towers of gas and dust 4 to 5 light-years tall. They’re only a small part of the Eagle Nebula, where stars are being born.', src: 'm16', art: 'pillars' },
+  { id: 'center', name: 'Sagittarius A*', x: 0, y: 0, up: 1, dist: '26,000 light-years away', text: 'The black hole in the middle of our galaxy. It has the mass of about four million Suns. Best admired from a distance.', src: 'sgr', art: 'sgra' },
+  { id: 'andromeda', name: 'Andromeda', x: 1.08, y: -.62, up: -1, dist: '2.5 million light-years away', text: 'Another galaxy entirely, far off this map. On a dark night you can see it with nothing but your eyes.', src: 'm31', art: 'andromeda' }
 ];

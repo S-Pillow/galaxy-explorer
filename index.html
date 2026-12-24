@@ -2,19 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Galaxy Explorer</title>
-<meta name="description" content="A space explorer where every planet is a bike ride.">
-<style>
-  body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; box-sizing: border-box; text-align: center; background: #10142b; color: #f4ead5; font: 18px/1.5 system-ui, sans-serif; }
-  h1 { margin: 0 0 8px; font-size: clamp(36px, 9vw, 72px); line-height: 1.05; }
-  p { margin: 0; }
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The site's name lives here and in SITE at the top of js/data.js. Change both. -->
+<title>Wandering Atlas</title>
+<meta name="claude:search" content="An illustrated, interactive solar system in a bold travel-poster style. Pick a planet, dive down to it, collect facts checked against NASA as you travel, answer a question and earn a passport stamp. Zoom out to see the Milky Way. An educational space explorer game for curious people of any age.">
+<meta name="description" content="Don’t just learn about the universe. Explore it. Dive to every planet, collect the facts and fill your passport.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wandering Atlas">
+<meta property="og:description" content="Don’t just learn about the universe. Explore it.">
+<meta property="og:image" content="https://galaxy-explorer-iota.vercel.app/share.png">
+<meta property="og:url" content="https://galaxy-explorer-iota.vercel.app/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1b1140">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffc65a'/%3E%3Cellipse cx='16' cy='16' rx='15' ry='4.5' fill='none' stroke='%23e5352b' stroke-width='3' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-<main>
-  <h1>Galaxy Explorer</h1>
-  <p>Every planet is a bike ride. The pelican is still pumping the tires.</p>
-</main>
+<body data-mode="space">
+<canvas id="c" role="img" aria-label="The solar system"></canvas>
+<header id="intro"><h1 id="site">Wandering Atlas</h1><p id="tag">Don’t just learn about the universe. Explore it.</p><p id="origin">“Planet” comes from the Greek for “wanderer.” <a href="https://science.nasa.gov/solar-system/planets/what-is-a-planet/" target="_blank" rel="noopener">Source: NASA</a></p><p id="date"></p></header>
+<nav id="tools" aria-label="Tools">
+  <button id="passport">Passport <b id="count">0/8</b></button>
+  <button id="scale" aria-pressed="false">Real distances</button>
+  <button id="pause" aria-pressed="false">Pause</button>
+  <button id="snd" aria-pressed="false">Sound off</button>
+</nav>
+<section id="card" aria-live="polite" hidden></section>
+<p id="note" role="status" hidden></p>
+<nav id="lineup" aria-label="Stops"><ol id="stops"></ol></nav>
+<div id="ride" hidden>
+  <header><h2 id="place"></h2><p id="cap"></p></header>
+  <p id="toast" role="status"></p>
+  <section id="fact"><div id="factbody" aria-live="polite"></div></section>
+  <div id="rb"><button id="leave">Back to orbit</button><button id="hop">Hop</button><button id="run">Hold to sprint</button><button id="rpause" aria-pressed="false">Pause</button></div>
+</div>
+<dialog id="book" aria-labelledby="bookh"><h2 id="bookh">Your passport</h2><p id="bookp"></p><div id="pages"></div><form method="dialog"><button type="button" id="wipe">Start over</button><button>Close</button></form></dialog>
+<noscript><p style="position:fixed;inset:auto 0 50%;text-align:center;color:#fff">This page needs JavaScript to fly.</p></noscript>
+<script src="js/data.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/space.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

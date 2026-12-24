@@ -160,7 +160,7 @@ function draw() {
   into(scene); backdrop(); drawSystem(cur.id, 0, 1, 1); finish({ bloom: .2, wash, fade: still.matches ? q : ss(.66, 1, q) });
 }
 let last = 0, dd0 = ''; const fmt = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-function words() { if (mode != 'space') return; const s = fmt.format(new Date(Date.UTC(2000, 0, 1, 12) + days * 864e5)); const w = `Planets on ${s}${still.matches || paused || W < 761 || H < 480 ? '' : ', moving two days a second'}. ${trueOn ? 'Orbits' : 'Not'} to scale.`; if (w != dd0) { dd0 = w; $('date').textContent = w } }
+function words() { if (mode != 'space') return; const s = fmt.format(new Date(Date.UTC(2000, 0, 1, 12) + days * 864e5)); const run = !still.matches && !paused, small = W < 761 || H < 480; const w = `${run && small ? 'Fast-forward:' : 'Planets on'} ${s}${run && !small ? ', moving two days a second' : ''}. ${trueOn ? 'Orbits' : 'Not'} to scale.`; if (w != dd0) { dd0 = w; $('date').textContent = w } }
 function loop(n) { const raw = (n - last) / 1000 || 0, dt = min(.05, raw); last = n; if (raw < .25 && !document.hidden) governor(raw); tick(dt); draw(); words(); sound(); requestAnimationFrame(loop) }
 size(); { const b = home(); cam.dist = b.dist * (still.matches ? 1 : 1.5); cam.pitch = b.pitch; aim(null) } addEventListener('resize', () => { size(); if (mode == 'space') { from = { ...cam }; k = 1; drawCard() } });
 save(); drawStops(); const byHash = () => { const i = location.hash.slice(1); if (HASH.includes(i) && (i != 'pluto' || unlocked()) && i != focus) select(i, 1) }; byHash(); addEventListener('hashchange', byHash);
